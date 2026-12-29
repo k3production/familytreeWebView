@@ -1,4 +1,4 @@
-import { error, fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect, type Cookies } from '@sveltejs/kit';
 import type { TranslationKey } from '#lib/i18n/messages.js';
 import {
 	ApiError,
@@ -7,6 +7,7 @@ import {
 	getAdditionalFields,
 	updateAdditionalField
 } from '#lib/server/api.js';
+import { clearAuthCookie, revokeToken } from '#lib/server/auth.js';
 import type {
 	AdditionalFieldResponse,
 	AdditionalFieldScope,
@@ -58,6 +59,12 @@ function requireAdminAccess(locals: App.Locals): string {
 	return locals.token;
 }
 
+function handleUnauthorized(token: string, cookies: Cookies): never {
+	revokeToken(token);
+	clearAuthCookie(cookies);
+	redirect(303, '/login');
+}
+
 function getFormString(formData: FormData, key: string): string {
 	const value = formData.get(key);
 	return typeof value === 'string' ? value.trim() : '';
@@ -86,7 +93,8 @@ function parseOptionalBoolean(raw: string): boolean | undefined {
 }
 
 export const load: PageServerLoad = async ({
-	locals
+	locals,
+	cookies
 }): Promise<{
 	fields: ProjectedAdditionalField[];
 	errorKey: TranslationKey | null;
@@ -107,7 +115,7 @@ export const load: PageServerLoad = async ({
 		};
 	} catch (err) {
 		if (err instanceof ApiError && err.status === 401) {
-			redirect(303, '/login');
+			handleUnauthorized(token, cookies);
 		}
 		if (err instanceof ApiError && err.status === 403) {
 			error(403, 'Administrator access is required to view this page.');
@@ -122,7 +130,7 @@ export const load: PageServerLoad = async ({
 };
 
 export const actions: Actions = {
-	create: async ({ request, locals }) => {
+	create: async ({ request, locals, cookies }) => {
 		const token = requireAdminAccess(locals);
 		const isGlobalAdmin = locals.user?.globalAdmin ?? false;
 
@@ -219,7 +227,7 @@ export const actions: Actions = {
 		} catch (err) {
 			if (err instanceof ApiError) {
 				if (err.status === 401) {
-					redirect(303, '/login');
+					handleUnauthorized(token, cookies);
 				}
 				if (err.status === 403) {
 					return fail(403, {
@@ -252,7 +260,7 @@ export const actions: Actions = {
 		}
 	},
 
-	update: async ({ request, locals }) => {
+	update: async ({ request, locals, cookies }) => {
 		const token = requireAdminAccess(locals);
 
 		const formData = await request.formData();
@@ -306,7 +314,7 @@ export const actions: Actions = {
 		} catch (err) {
 			if (err instanceof ApiError) {
 				if (err.status === 401) {
-					redirect(303, '/login');
+					handleUnauthorized(token, cookies);
 				}
 				if (err.status === 403) {
 					return fail(403, {
@@ -332,7 +340,7 @@ export const actions: Actions = {
 		}
 	},
 
-	delete: async ({ request, locals }) => {
+	delete: async ({ request, locals, cookies }) => {
 		const token = requireAdminAccess(locals);
 
 		const formData = await request.formData();
@@ -354,7 +362,7 @@ export const actions: Actions = {
 		} catch (err) {
 			if (err instanceof ApiError) {
 				if (err.status === 401) {
-					redirect(303, '/login');
+					handleUnauthorized(token, cookies);
 				}
 				if (err.status === 403) {
 					return fail(403, {

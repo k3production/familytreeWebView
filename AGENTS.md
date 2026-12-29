@@ -1,0 +1,43 @@
+# Project Agent Instructions
+
+## Overview
+
+- **Stack:** Svelte 5 (runes), SvelteKit (stateless BFF), Tailwind CSS v4 (`@tailwindcss/vite`), TypeScript (`strict`), Bootstrap Icons.
+- **Backend:** Stateless Java Spring Boot REST API (OpenAPI spec: `http://localhost:8080/v3/api-docs`). All API calls are proxied server-side through `src/lib/server/api.ts` using `Authorization: Bearer <token>`.
+- **Imports:** Use the `#lib/*` package import alias (configured in `package.json`) for `src/lib/*` modules.
+
+## Verification Commands
+
+Run these before finishing code changes:
+
+- Type & Svelte check: `npm run check`
+- Lint & format check: `npm run lint`
+- Auto-format: `npm run format`
+- Production build: `npm run build`
+
+## Always-Apply Guardrails
+
+### Svelte 5 & Architecture
+
+- Use Svelte 5 runes exclusively (`$props`, `$state`, `$state.raw`, `$derived`, `{#snippet}` / `{@render}`). Never use legacy `$:`, `export let`, `createEventDispatcher`, or `<slot />`.
+- Never use `$effect` to synchronize state; use `$derived`.
+- Never store mutable `$state` at module scope in `.svelte.ts` files (SSR cross-request leak). Share state via Svelte Context (`setContext`/`getContext`).
+- Keep route-private sub-components in `_components/` and heavy route logic in `<feature>-state.svelte.ts`. Promote to `src/lib/components/` only when shared across routes.
+
+### UI, Accessibility & i18n
+
+- **No hardcoded UI strings:** Add every user-facing label, heading, tooltip (`title`), `aria-label`, and error message to `src/lib/i18n/messages.ts` for both `en` and `id`, and render via `i18n.t('...')`.
+- **Styling:** Use Tailwind v4 utilities, `@theme` tokens from `src/routes/layout.css`, `cn()` from `#lib/utils/cn.js`, and shared helpers in `src/lib/components/ui/`. Use `focus-visible:outline-hidden` with `focus-visible:ring-4`.
+- **Reading-first & responsive:** Design mobile-first across smartphone, tablet, and desktop with zero horizontal page overflow, minimum `16px` (`text-base`) labels / `18px` (`text-lg`) primary text, high contrast, and `≥ 48×48px` touch targets.
+
+### Security & BFF Boundaries
+
+- Never expose backend URLs, secrets, or raw JWTs to browser JS; never store tokens or PII in `localStorage`, `sessionStorage`, or URLs.
+- Project only required view fields in `+page.server.ts` / `+server.ts`—never forward raw Spring Boot DTOs to the client.
+- Enforce authorization in every `+page.server.ts` `load`/`action` and `+server.ts` handler (not only in `+layout.server.ts`).
+- All state-changing mutations must use `POST`/`PUT`/`PATCH`/`DELETE` (never `GET`). Never render user-supplied text with `{@html ...}`.
+
+## Detailed Standards (Read When Relevant)
+
+- **[CODING_STANDARD.md](./CODING_STANDARD.md)** — Read before creating/refactoring pages, components, CRUD views, styles, routing, or i18n (covers CRUD UX patterns, decomposition rules, responsive breakpoints, and BFF data mapping).
+- **[SECURITY_STANDARD.md](./SECURITY_STANDARD.md)** — Read before touching authentication, `hooks.server.ts`, cookies, `+server.ts` endpoints, HTTP headers, media proxying, or PII/anti-scraping logic.

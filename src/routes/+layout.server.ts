@@ -2,6 +2,7 @@ import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = ({ locals }) => {
 	return {
-		locale: locals.locale
+		locale: locals.locale,
+		textSize: locals.textSize
 	};
 };

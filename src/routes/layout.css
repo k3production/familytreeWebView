@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'bootstrap-icons/font/bootstrap-icons.css' layer(base);
 
 @theme {
 	--color-brand-primary: #14532d;
@@ -12,4 +13,12 @@
 	--color-brand-error-bg: #fef2f2;
 	--color-brand-error-border: #b91c1c;
 	--color-brand-error-ink: #991b1b;
+}
+
+html[data-text-size='large'] {
+	font-size: 112.5%;
+}
+
+html[data-text-size='xlarge'] {
+	font-size: 125%;
 }

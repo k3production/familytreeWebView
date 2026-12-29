@@ -122,6 +122,9 @@ export const actions: Actions = {
 					revokeToken(authResponse.accessToken);
 					setAuthCookie(cookies, switched.accessToken, switched.expiresIn);
 					clearPendingAuthCookie(cookies);
+				} else {
+					setAuthCookie(cookies, authResponse.accessToken, authResponse.expiresIn);
+					clearPendingAuthCookie(cookies);
 				}
 			}
 			// Global admins sign in directly to Global Administration and can switch families inside the app.

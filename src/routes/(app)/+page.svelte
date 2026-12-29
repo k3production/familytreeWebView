@@ -1,1 +1,1 @@
-<!-- Main content area intentionally empty for now -->
+<!-- Redirected to /people/search by +page.server.ts -->

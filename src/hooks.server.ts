@@ -3,6 +3,7 @@ import { redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { DEFAULT_LOCALE, isLocale, LOCALE_COOKIE } from '#lib/i18n/messages.js';
 import { ACCESS_TOKEN_COOKIE, clearAuthCookie, parseJwtUser } from '#lib/server/auth.js';
+import { DEFAULT_TEXT_SIZE, isTextSize, TEXT_SIZE_COOKIE } from '#lib/utils/text-size.js';
 
 const PUBLIC_PATHS = new Set(['/login']);
 
@@ -10,6 +11,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const rawLocale = event.cookies.get(LOCALE_COOKIE);
 	const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE;
 	event.locals.locale = locale;
+
+	const rawTextSize = event.cookies.get(TEXT_SIZE_COOKIE);
+	const textSize = isTextSize(rawTextSize) ? rawTextSize : DEFAULT_TEXT_SIZE;
+	event.locals.textSize = textSize;
 
 	const token = event.cookies.get(ACCESS_TOKEN_COOKIE) ?? null;
 
@@ -39,7 +44,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	const response = await resolve(event, {
-		transformPageChunk: ({ html }) => html.replace('<html lang="en">', `<html lang="${locale}">`)
+		transformPageChunk: ({ html }) =>
+			html.replace('<html lang="en">', `<html lang="${locale}" data-text-size="${textSize}">`)
 	});
 
 	response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet, noimageindex');

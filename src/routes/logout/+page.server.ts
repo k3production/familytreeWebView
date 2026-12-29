@@ -1,3 +1,4 @@
+import { dev } from '$app/env';
 import { redirect } from '@sveltejs/kit';
 import { logoutSession } from '#lib/server/api.js';
 import { ACCESS_TOKEN_COOKIE, clearAuthCookie, revokeToken } from '#lib/server/auth.js';
@@ -29,7 +30,8 @@ export const actions: Actions = {
 
 		setHeaders({
 			'Cache-Control': 'no-store, private',
-			Pragma: 'no-cache'
+			Pragma: 'no-cache',
+			...(!dev ? { 'Clear-Site-Data': '"cookies", "cache", "storage"' } : {})
 		});
 
 		redirect(303, '/login');

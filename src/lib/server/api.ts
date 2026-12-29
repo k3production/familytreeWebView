@@ -4,14 +4,24 @@ import type {
 	AuthTokenResponse,
 	CreateAdditionalFieldRequest,
 	CreateFamilyRequest,
+	CreateParentChildRequest,
+	CreatePartnershipRequest,
+	CreatePersonRequest,
 	FamilyResponse,
 	ImportResultResponse,
 	LoginRequest,
+	ParentChildResponse,
+	PartnershipResponse,
+	PersonPhotoResponse,
+	PersonResponse,
+	PersonSearchRequest,
 	ProblemDetail,
 	SpringPage,
 	SwitchFamilyRequest,
 	UpdateAdditionalFieldRequest,
 	UpdateFamilyRequest,
+	UpdatePartnershipRequest,
+	UpdatePersonRequest,
 	UserResponse
 } from '#lib/types/api.js';
 
@@ -233,5 +243,196 @@ export async function importFamTree(
 		body: formData,
 		token,
 		timeoutMs: IMPORT_TIMEOUT_MS
+	});
+}
+
+export async function createPerson(
+	token: string,
+	request: CreatePersonRequest
+): Promise<PersonResponse> {
+	return apiRequest<PersonResponse>('/persons', {
+		method: 'POST',
+		body: request,
+		token
+	});
+}
+
+export async function getPersonById(token: string, id: number): Promise<PersonResponse> {
+	return apiRequest<PersonResponse>(`/persons/${id}`, {
+		method: 'GET',
+		token
+	});
+}
+
+export async function updatePerson(
+	token: string,
+	id: number,
+	request: UpdatePersonRequest
+): Promise<PersonResponse> {
+	return apiRequest<PersonResponse>(`/persons/${id}`, {
+		method: 'PUT',
+		body: request,
+		token
+	});
+}
+
+export async function getPersonParents(
+	token: string,
+	personId: number
+): Promise<ParentChildResponse[]> {
+	return apiRequest<ParentChildResponse[]>(`/persons/${personId}/parents`, {
+		method: 'GET',
+		token
+	});
+}
+
+export async function getPersonChildren(
+	token: string,
+	personId: number
+): Promise<ParentChildResponse[]> {
+	return apiRequest<ParentChildResponse[]>(`/persons/${personId}/children`, {
+		method: 'GET',
+		token
+	});
+}
+
+export async function getPersonPartnerships(
+	token: string,
+	personId: number
+): Promise<PartnershipResponse[]> {
+	return apiRequest<PartnershipResponse[]>(`/persons/${personId}/partnerships`, {
+		method: 'GET',
+		token
+	});
+}
+
+export async function fetchPersonPhotoBinary(
+	token: string,
+	personId: number,
+	photoId: number
+): Promise<{ contentType: string; body: ArrayBuffer }> {
+	const response = await fetch(`${getApiBaseUrl()}/persons/${personId}/photos/${photoId}`, {
+		method: 'GET',
+		headers: {
+			Authorization: `Bearer ${token}`
+		},
+		signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
+	});
+
+	if (!response.ok) {
+		throw new ApiError(response.status, `Photo download failed with status ${response.status}`);
+	}
+
+	const contentType = response.headers.get('content-type') ?? 'application/octet-stream';
+	const body = await response.arrayBuffer();
+	return { contentType, body };
+}
+
+export async function deletePerson(token: string, id: number): Promise<void> {
+	await apiRequest<void>(`/persons/${id}`, {
+		method: 'DELETE',
+		token
+	});
+}
+
+export async function searchPersons(
+	token: string,
+	request: PersonSearchRequest,
+	options: { page?: number; size?: number; sort?: string } = {}
+): Promise<SpringPage<PersonResponse>> {
+	const params = new URLSearchParams();
+	params.set('page', String(options.page ?? 0));
+	params.set('size', String(options.size ?? 10));
+	if (options.sort) {
+		params.set('sort', options.sort);
+	}
+
+	return apiRequest<SpringPage<PersonResponse>>(`/persons/search?${params.toString()}`, {
+		method: 'POST',
+		body: request,
+		token
+	});
+}
+
+export async function uploadPersonPhoto(
+	token: string,
+	personId: number,
+	file: File,
+	options: { caption?: string; primary?: boolean } = {}
+): Promise<PersonPhotoResponse> {
+	const formData = new FormData();
+	formData.set('file', file, file.name);
+	if (options.caption) {
+		formData.set('caption', options.caption);
+	}
+	const params = new URLSearchParams();
+	if (options.primary !== undefined) {
+		params.set('primary', String(options.primary));
+	}
+	const query = params.toString();
+
+	return apiRequest<PersonPhotoResponse>(`/persons/${personId}/photos${query ? `?${query}` : ''}`, {
+		method: 'POST',
+		body: formData,
+		token
+	});
+}
+
+export async function deletePersonPhoto(
+	token: string,
+	personId: number,
+	photoId: number
+): Promise<void> {
+	await apiRequest<void>(`/persons/${personId}/photos/${photoId}`, {
+		method: 'DELETE',
+		token
+	});
+}
+
+export async function createParentChild(
+	token: string,
+	request: CreateParentChildRequest
+): Promise<ParentChildResponse> {
+	return apiRequest<ParentChildResponse>('/relationships/parent-child', {
+		method: 'POST',
+		body: request,
+		token
+	});
+}
+
+export async function deleteParentChild(token: string, id: number): Promise<void> {
+	await apiRequest<void>(`/relationships/parent-child/${id}`, {
+		method: 'DELETE',
+		token
+	});
+}
+
+export async function createPartnership(
+	token: string,
+	request: CreatePartnershipRequest
+): Promise<PartnershipResponse> {
+	return apiRequest<PartnershipResponse>('/relationships/partnerships', {
+		method: 'POST',
+		body: request,
+		token
+	});
+}
+
+export async function updatePartnership(
+	token: string,
+	id: number,
+	request: UpdatePartnershipRequest
+): Promise<PartnershipResponse> {
+	return apiRequest<PartnershipResponse>(`/relationships/partnerships/${id}`, {
+		method: 'PUT',
+		body: request,
+		token
+	});
+}
+
+export async function deletePartnership(token: string, id: number): Promise<void> {
+	await apiRequest<void>(`/relationships/partnerships/${id}`, {
+		method: 'DELETE',
+		token
 	});
 }

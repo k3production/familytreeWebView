@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
+	import { cn } from '#lib/utils/cn.js';
 
 	const i18n = getI18nContext();
+
+	const SEGMENT_BASE =
+		'inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1.5 px-2.5 py-2 text-base font-semibold transition-colors focus-visible:z-10 focus-visible:ring-4 focus-visible:ring-brand-primary/30 focus-visible:outline-hidden motion-reduce:transition-none sm:px-3';
 </script>
 
 <div
@@ -15,10 +19,12 @@
 		aria-pressed={i18n.locale === 'en'}
 		aria-label={i18n.t('language.switchToEn')}
 		title={i18n.t('language.en')}
-		class="inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1.5 px-2.5 py-2 text-base font-semibold transition-colors focus-visible:z-10 focus-visible:ring-4 focus-visible:ring-brand-primary/30 focus-visible:outline-none motion-reduce:transition-none sm:px-3 {i18n.locale ===
-		'en'
-			? 'bg-brand-primary text-white'
-			: 'bg-brand-card text-brand-ink hover:bg-brand-surface'}"
+		class={cn(
+			SEGMENT_BASE,
+			i18n.locale === 'en'
+				? 'bg-brand-primary text-white'
+				: 'bg-brand-card text-brand-ink hover:bg-brand-surface'
+		)}
 	>
 		<!-- UK Flag (Union Jack) -->
 		<svg
@@ -41,10 +47,13 @@
 		aria-pressed={i18n.locale === 'id'}
 		aria-label={i18n.t('language.switchToId')}
 		title={i18n.t('language.id')}
-		class="inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center gap-1.5 border-l-2 border-brand-border px-2.5 py-2 text-base font-semibold transition-colors focus-visible:z-10 focus-visible:ring-4 focus-visible:ring-brand-primary/30 focus-visible:outline-none motion-reduce:transition-none sm:px-3 {i18n.locale ===
-		'id'
-			? 'bg-brand-primary text-white'
-			: 'bg-brand-card text-brand-ink hover:bg-brand-surface'}"
+		class={cn(
+			SEGMENT_BASE,
+			'border-l-2 border-brand-border',
+			i18n.locale === 'id'
+				? 'bg-brand-primary text-white'
+				: 'bg-brand-card text-brand-ink hover:bg-brand-surface'
+		)}
 	>
 		<!-- Indonesian Flag (Sang Saka Merah Putih) -->
 		<svg

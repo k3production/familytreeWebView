@@ -87,19 +87,23 @@ src/
 
 ## 4. Styling, Responsive & Accessible UI/UX Standards
 
+- **CSS-First Tailwind v4 Setup & Third-Party Layering:** Use `@tailwindcss/vite` with `@import 'tailwindcss';` in `src/routes/layout.css` (no legacy `tailwind.config.*` or PostCSS config). Import third-party stylesheets (e.g., `bootstrap-icons/font/bootstrap-icons.css`) inside a CSS layer (`@import '...' layer(base);`) so Tailwind's `@layer utilities` always takes precedence.
 - **Utility-First Styling:** Style components using Tailwind utility classes directly in markup. Avoid custom `<style>` blocks unless defining complex keyframe animations or styling third-party DOM elements.
-- **Dynamic Class Merging:** Use a `cn()` utility (`clsx` + `tailwind-merge`) when combining conditional classes or accepting a `class` prop on reusable UI components:
+- **Reusable UI Primitives & Style Helpers:** Extract repeated UI patterns into shared components under `src/lib/components/ui/` (e.g., `Button.svelte`, `Alert.svelte`, `Modal.svelte`) and shared class builders in `src/lib/components/ui/styles.ts` (`buttonClasses`, `linkButtonClasses`, `inputClasses`) rather than copy-pasting long utility strings across pages.
+- **Dynamic Class Merging & Prettier Sorting:** Use `cn()` from `#lib/utils/cn.js` (`clsx` + `tailwind-merge`) when combining conditional classes or accepting a `class` prop on reusable UI components, and register `cn` plus custom class-builder helpers in `tailwindFunctions` in `prettier.config.js` so `prettier-plugin-tailwindcss` sorts their classes automatically:
   ```svelte
   <script lang="ts">
-    import { cn } from '\$lib/utils/cn';
-    let { class: className = '', children } = \$props();
+  	import { cn } from '#lib/utils/cn.js';
+  	let { class: className = '', children } = $props();
   </script>
 
-  <button class={cn('rounded-md bg-blue-600 px-4 py-2 text-white hover:bg-blue-700', className)}>
+  <button class={cn('rounded-xl bg-brand-primary px-4 py-2 text-white', className)}>
   	{@render children()}
   </button>
   ```
-- **Design Tokens:** Define brand colors, spacing, and typography tokens in the `@theme` block (Tailwind v4) or `tailwind.config.ts` (Tailwind v3)—avoid arbitrary hex values like `bg-[#1a2b3c]` in components.
+- **Design Tokens:** Define brand colors, spacing, and typography tokens in the `@theme` block in `src/routes/layout.css`—avoid arbitrary hex values like `bg-[#1a2b3c]` in components.
+- **High-Contrast Focus Outlines:** Use Tailwind v4's `focus-visible:outline-hidden` instead of `focus-visible:outline-none` when pairing with custom focus rings (`focus-visible:ring-4`), so focus indicators remain visible in Windows Forced Colors / High Contrast mode.
+- **CSS Variants & Shorthands Over JS Ternaries:** Prefer native Tailwind variants—`odd:` / `even:` for alternating zebra-striped rows, `enabled:` / `disabled:` for interactive button states, and `size-*` for equal width/height—instead of template ternaries (`index % 2 === 0 ? ... : ...`).
 - **No `@apply` Abuse:** Avoid `@apply` in CSS files; extract reusable UI patterns into Svelte components or `{#snippet}` blocks instead.
 
 ### Responsive Design & Form Factors
@@ -178,7 +182,7 @@ Use SvelteKit's standard **file-system-based routing** under `src/routes/` exclu
 - **Dynamic & Rest Parameters:** Use standard SvelteKit segment syntax (`[id]`, `[[optional]]`, `[...rest]`).
 - **Route Groups:** Use parentheses folders (e.g., `(auth)/login`, `(app)/tree/[id]`) to share layouts without changing the URL path.
 - **Param Matchers:** Validate route parameter formats (e.g., UUIDs) using matchers in `src/params/` (e.g., `[id=uuid]`) so invalid URLs fail fast with `404`.
-- **Co-location:** Place components or helpers used by a single route alongside its `+page.svelte` (files without a `+` prefix are ignored by the router). Promote to `src/lib/components/` only when shared across multiple routes.
+- **Co-location:** Place components or helpers used by a single route alongside its `+page.svelte` (files without a `+` prefix are ignored by the router; prefer `_components/` for route-private sub-components—see [Section 8](#8-component--page-decomposition-guidelines)). Promote to `src/lib/components/` only when shared across multiple routes.
 
 ### Navigation & URL State
 
@@ -201,3 +205,39 @@ The application supports **English (`en`)** and **Bahasa Indonesia (`id`)** out 
 - **Typed Error Keys from Server Actions:** Return typed `TranslationKey` values (e.g., `errorKey`) from `+page.server.ts` form actions instead of hardcoded English strings, so error banners update immediately if the user switches language.
 - **SSR-Safe Locale Context:** Always read and update the active locale through `getI18nContext()` (initialized from `data.locale` in the root `+layout.svelte`); never store locale state in module-level variables.
 - **Exception for Externalized Config:** Externally configured environment values (e.g., `FOOTER_COPYRIGHT`, `FOOTER_CONTACT_INFO`, `FOOTER_CONTACT_EMAIL`) and user-entered domain records are exempt from the static dictionary.
+
+---
+
+## 8. Component & Page Decomposition Guidelines
+
+### When to Split (~300–500+ Lines)
+
+Split a `+page.svelte`, `+layout.svelte`, or component file based on **separation of concerns** rather than line count alone:
+
+- **Distinct UI Regions:** Extract self-contained visual blocks (e.g., filter bars, data tables, drawers, modals) into dedicated child components to isolate local UI state.
+- **Complex State & API Logic:** Move heavy reactive state, form validation, and CRUD/API handlers out of `<script>` blocks into `.svelte.ts` (using Svelte 5 runes) or `.ts` modules.
+- **Reusable UI Patterns:** Promote repeated elements (e.g., pagination, status badges, confirmation dialogs) to a shared `$lib/components/` directory.
+
+### When to Keep Together
+
+- **Static or Simple Markup:** Do not split files that are long solely due to static HTML/Tailwind content (e.g., landing pages, documentation, legal text) without complex logic.
+- **Tightly Coupled State:** Avoid splitting if doing so forces excessive prop drilling (e.g., passing 6+ props or callbacks across multiple layers) without a clear boundary.
+
+### Recommended Route Co-Location Structure
+
+Keep route-specific components and state modules co-located inside the route folder using an underscore prefix (`_`) so SvelteKit ignores them as routes:
+
+```text
+src/routes/<feature>/
+├── +page.svelte              # Layout orchestration & high-level composition (~100–150 lines)
+├── <feature>-state.svelte.ts # Reactive state ($state, $derived), API calls, and business logic
+└── _components/              # Route-private UI sub-components
+    ├── <Feature>Filters.svelte
+    ├── <Feature>Table.svelte
+    └── <Feature>Modal.svelte
+```
+
+### Refactoring Rules
+
+- **Keep `+page.svelte` Declarative:** Aim for `+page.svelte` (and `+layout.svelte`) to read like a high-level layout blueprint that wires state modules to sub-components.
+- **Share State Cleanly:** When multiple route sub-components need access to the same state, pass a reactive state class/object from `.svelte.ts` or use Svelte's `setContext`/`getContext` instead of deep prop chains.

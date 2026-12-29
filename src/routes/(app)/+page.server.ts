@@ -6,5 +6,5 @@ export const load: PageServerLoad = ({ locals }) => {
 		redirect(303, '/login');
 	}
 
-	return {};
+	redirect(303, '/people/search');
 };

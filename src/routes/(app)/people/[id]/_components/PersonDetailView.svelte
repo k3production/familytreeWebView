@@ -1,0 +1,890 @@
+<script lang="ts">
+	import Alert from '#lib/components/ui/Alert.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
+	import { inputClasses } from '#lib/components/ui/styles.js';
+	import { getI18nContext } from '#lib/state/i18n.svelte.js';
+	import type { PartnershipStatus } from '#lib/types/api.js';
+	import type { ProjectedPersonSummary } from '#lib/types/people.js';
+	import { cn } from '#lib/utils/cn.js';
+	import FlexibleDateInput from '../../add/_components/FlexibleDateInput.svelte';
+	import type { RelationshipRole } from '../../add/add-member-state.svelte.js';
+	import { formatPersonDisambiguation } from '../../add/validation.js';
+	import type { PersonDetailState } from '../person-detail-state.svelte.js';
+
+	interface Props {
+		state: PersonDetailState;
+		debounceMs?: number;
+	}
+
+	let { state: pageState, debounceMs = 250 }: Props = $props();
+
+	const i18n = getI18nContext();
+	let fileInputEl = $state<HTMLInputElement | null>(null);
+
+	// Inline search state for relationship comboboxes keyed by rowId
+	let searchQueries = $state<Record<string, string>>({});
+	let searchResults = $state<Record<string, ProjectedPersonSummary[]>>({});
+	let searchingRows = $state<Record<string, boolean>>({});
+	let searchDoneRows = $state<Record<string, boolean>>({});
+	let searchTimers: Record<string, ReturnType<typeof setTimeout>> = {};
+	let searchSeqs: Record<string, number> = {};
+
+	const fieldsDisabled = $derived(
+		!pageState.editMode || pageState.saving || !pageState.hasActiveFamily
+	);
+	const photoControlsDisabled = $derived(fieldsDisabled || !pageState.canUploadPhoto);
+
+	function fieldError(field: string): string | null {
+		if (pageState.fieldErrorKeys[field]) return i18n.t(pageState.fieldErrorKeys[field]);
+		if (pageState.apiFieldErrors[field]) return pageState.apiFieldErrors[field];
+		return null;
+	}
+
+	function quickAddFieldError(field: string): string | null {
+		if (pageState.quickAddFieldErrorKeys[field]) {
+			return i18n.t(pageState.quickAddFieldErrorKeys[field]);
+		}
+		if (pageState.quickAddApiFieldErrors[field]) return pageState.quickAddApiFieldErrors[field];
+		return null;
+	}
+
+	const photoErrorText = $derived.by(() => {
+		if (pageState.photoErrorKey) return i18n.t(pageState.photoErrorKey);
+		return pageState.photoErrorMessage;
+	});
+
+	const bannerErrorText = $derived.by(() => {
+		if (pageState.bannerErrorKey) return i18n.t(pageState.bannerErrorKey);
+		return pageState.bannerErrorMessage;
+	});
+
+	async function handleFileChange(event: Event): Promise<void> {
+		const target = event.currentTarget as HTMLInputElement;
+		const file = target.files?.[0] ?? null;
+		await pageState.selectPhoto(file);
+		target.value = '';
+	}
+
+	function handleRemovePhoto(): void {
+		pageState.removePhoto();
+		if (fileInputEl) fileInputEl.value = '';
+	}
+
+	function handleRowSearchInput(role: RelationshipRole, rowId: string, value: string): void {
+		searchQueries = { ...searchQueries, [rowId]: value };
+		if (searchTimers[rowId]) {
+			clearTimeout(searchTimers[rowId]);
+		}
+
+		const trimmed = value.trim();
+		if (trimmed.length < 2) {
+			searchResults = { ...searchResults, [rowId]: [] };
+			searchingRows = { ...searchingRows, [rowId]: false };
+			searchDoneRows = { ...searchDoneRows, [rowId]: false };
+			return;
+		}
+
+		searchingRows = { ...searchingRows, [rowId]: true };
+		searchDoneRows = { ...searchDoneRows, [rowId]: false };
+		const seq = (searchSeqs[rowId] ?? 0) + 1;
+		searchSeqs[rowId] = seq;
+
+		searchTimers[rowId] = setTimeout(() => {
+			void (async () => {
+				try {
+					const found = await pageState.searchPeopleForRow(role, rowId, trimmed);
+					if (searchSeqs[rowId] === seq) {
+						searchResults = { ...searchResults, [rowId]: found };
+						searchingRows = { ...searchingRows, [rowId]: false };
+						searchDoneRows = { ...searchDoneRows, [rowId]: true };
+					}
+				} catch {
+					if (searchSeqs[rowId] === seq) {
+						searchResults = { ...searchResults, [rowId]: [] };
+						searchingRows = { ...searchingRows, [rowId]: false };
+						searchDoneRows = { ...searchDoneRows, [rowId]: true };
+					}
+				}
+			})();
+		}, debounceMs);
+	}
+
+	function pickRowPerson(
+		role: RelationshipRole,
+		rowId: string,
+		person: ProjectedPersonSummary
+	): void {
+		pageState.selectPersonForRow(role, rowId, person);
+		searchQueries = { ...searchQueries, [rowId]: '' };
+		searchResults = { ...searchResults, [rowId]: [] };
+		searchDoneRows = { ...searchDoneRows, [rowId]: false };
+	}
+
+	async function handleSubmit(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		await pageState.save();
+	}
+
+	async function handleQuickAddSubmit(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		await pageState.submitQuickAdd();
+	}
+</script>
+
+{#snippet relationshipPersonCell(
+	role: RelationshipRole,
+	rowId: string,
+	selectedPerson: ProjectedPersonSummary | null,
+	inputId: string
+)}
+	{#if selectedPerson}
+		{@const details = formatPersonDisambiguation(selectedPerson)}
+		<div
+			class="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-brand-primary bg-brand-surface px-3 py-2"
+		>
+			<div class="min-w-0 flex-1">
+				<div class="flex flex-wrap items-center gap-2">
+					{#if !pageState.editMode}
+						<button
+							type="button"
+							onclick={() => pageState.openRelatedPerson(selectedPerson.id)}
+							class="cursor-pointer text-left text-base font-bold text-brand-primary underline underline-offset-4 hover:text-brand-primary-hover focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
+						>
+							{selectedPerson.fullName}
+						</button>
+					{:else}
+						<span class="text-base font-semibold text-brand-ink">{selectedPerson.fullName}</span>
+					{/if}
+					<span
+						class="rounded-md border border-brand-border bg-brand-card px-2 py-0.5 text-sm text-brand-muted"
+					>
+						#{selectedPerson.id}
+					</span>
+					{#if pageState.isQuickAddedPerson(selectedPerson.id)}
+						<span class="rounded-md bg-brand-primary px-2 py-0.5 text-sm font-semibold text-white">
+							{i18n.t('people.add.rel.quickAddedBadge')}
+						</span>
+					{/if}
+				</div>
+				{#if details}
+					<p class="text-base text-brand-muted">{details}</p>
+				{/if}
+			</div>
+
+			{#if !fieldsDisabled}
+				<Button
+					variant="ghost"
+					size="icon"
+					onclick={() => pageState.selectPersonForRow(role, rowId, null)}
+					aria-label={i18n.t('people.add.rel.clearSelection')}
+					title={i18n.t('people.add.rel.clearSelection')}
+				>
+					<i class="bi bi-x-lg text-base leading-none" aria-hidden="true"></i>
+				</Button>
+			{/if}
+		</div>
+	{:else}
+		<div class="relative">
+			<input
+				id={inputId}
+				type="search"
+				value={searchQueries[rowId] ?? ''}
+				oninput={(e) => handleRowSearchInput(role, rowId, e.currentTarget.value)}
+				disabled={fieldsDisabled}
+				autocomplete="off"
+				placeholder={i18n.t('people.add.rel.searchPlaceholder')}
+				aria-label={i18n.t('people.add.rel.personColumn')}
+				class={inputClasses('px-3 py-2')}
+			/>
+
+			{#if !fieldsDisabled && (searchQueries[rowId] ?? '').trim().length >= 2}
+				<div
+					class="mt-1.5 rounded-xl border-2 border-brand-border bg-brand-card p-2 shadow-lg"
+					role="region"
+					aria-live="polite"
+				>
+					{#if searchingRows[rowId]}
+						<p class="px-3 py-2 text-base text-brand-muted">{i18n.t('people.add.rel.searching')}</p>
+					{:else if (searchResults[rowId] ?? []).length > 0}
+						<ul class="flex flex-col gap-1" role="listbox">
+							{#each searchResults[rowId] ?? [] as person (person.id)}
+								{@const details = formatPersonDisambiguation(person)}
+								<li>
+									<button
+										type="button"
+										onclick={() => pickRowPerson(role, rowId, person)}
+										class="flex min-h-12 w-full cursor-pointer flex-col items-start rounded-lg px-3 py-2 text-left transition-colors hover:bg-brand-surface focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
+									>
+										<span class="text-base font-semibold text-brand-ink">{person.fullName}</span>
+										{#if details}
+											<span class="text-base text-brand-muted">{details}</span>
+										{/if}
+									</button>
+								</li>
+							{/each}
+						</ul>
+						<div class="mt-2 border-t border-brand-border pt-2">
+							<Button
+								variant="outline-primary"
+								fullWidth
+								onclick={() => pageState.openQuickAddModal(role, rowId, searchQueries[rowId] ?? '')}
+							>
+								<i class="bi bi-person-plus text-lg leading-none" aria-hidden="true"></i>
+								<span>{i18n.t('people.add.rel.addPersonButton')}</span>
+							</Button>
+						</div>
+					{:else if searchDoneRows[rowId]}
+						<div class="flex flex-col gap-2 px-2 py-2">
+							<p class="text-base text-brand-muted">{i18n.t('people.add.rel.noResults')}</p>
+							<Button
+								variant="outline-primary"
+								fullWidth
+								onclick={() => pageState.openQuickAddModal(role, rowId, searchQueries[rowId] ?? '')}
+							>
+								<i class="bi bi-person-plus text-lg leading-none" aria-hidden="true"></i>
+								<span>{i18n.t('people.add.rel.addPersonButton')}</span>
+							</Button>
+						</div>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
+<section
+	aria-labelledby="person-detail-heading"
+	class="mx-auto flex w-full max-w-6xl flex-col gap-6"
+>
+	<!-- Page Header with Top-Right Edit Toggle -->
+	<header
+		class="flex flex-col gap-4 rounded-2xl border-2 border-brand-border bg-brand-card p-5 shadow-xs sm:p-6 md:flex-row md:items-center md:justify-between"
+	>
+		<div class="min-w-0">
+			<div class="flex flex-wrap items-center gap-3">
+				<h1
+					id="person-detail-heading"
+					class="text-2xl leading-snug font-bold text-brand-ink sm:text-3xl"
+				>
+					{pageState.fullName || i18n.t('people.detail.heading')}
+				</h1>
+				<span
+					class="rounded-lg border-2 border-brand-border bg-brand-surface px-3 py-1 text-base font-semibold text-brand-muted"
+				>
+					{i18n.t('people.detail.idLabel')}: #{pageState.personId}
+				</span>
+			</div>
+			<p class="mt-1 text-base leading-relaxed text-brand-muted">
+				{pageState.editMode
+					? i18n.t('people.detail.editSubtitle')
+					: i18n.t('people.detail.subtitle')}
+			</p>
+		</div>
+
+		{#if pageState.canEdit}
+			<div class="flex shrink-0 items-center justify-end">
+				<Button
+					variant={pageState.editMode ? 'secondary' : 'primary'}
+					onclick={pageState.toggleEditMode}
+					disabled={pageState.saving || !pageState.hasActiveFamily}
+					aria-pressed={pageState.editMode}
+					title={pageState.editMode
+						? i18n.t('people.detail.action.cancelEdit')
+						: i18n.t('people.detail.action.edit')}
+				>
+					<i
+						class="bi {pageState.editMode ? 'bi-x-lg' : 'bi-pencil-square'} text-lg leading-none"
+						aria-hidden="true"
+					></i>
+					<span>
+						{pageState.editMode
+							? i18n.t('people.detail.action.cancelEdit')
+							: i18n.t('people.detail.action.edit')}
+					</span>
+				</Button>
+			</div>
+		{/if}
+	</header>
+
+	{#if pageState.bannerSuccess}
+		<Alert
+			variant="success"
+			dismissible
+			dismissLabel={i18n.t('sidebar.close')}
+			ondismiss={pageState.dismissSuccessBanner}
+		>
+			<p>{i18n.t('people.detail.successUpdated')}</p>
+		</Alert>
+	{/if}
+
+	{#if bannerErrorText}
+		<Alert
+			icon="bi-exclamation-circle-fill"
+			dismissible
+			dismissLabel={i18n.t('sidebar.close')}
+			ondismiss={pageState.dismissErrorBanner}
+		>
+			<p>{bannerErrorText}</p>
+		</Alert>
+	{/if}
+
+	<form onsubmit={handleSubmit} class="flex flex-col gap-6" novalidate>
+		<!-- Top Section: Person Form (Left) + Photo (Right) -->
+		<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+			<div
+				class="flex flex-col gap-5 rounded-2xl border-2 border-brand-border bg-brand-card p-5 shadow-xs sm:p-6 lg:col-span-2"
+			>
+				<h2 class="text-xl font-bold text-brand-ink">
+					{i18n.t('people.add.section.person')}
+				</h2>
+
+				<div class="flex flex-col gap-1.5">
+					<label for="detail-full-name" class="text-base font-semibold text-brand-ink">
+						{i18n.t('people.add.field.fullName')}
+						<span class="text-brand-error-ink" aria-hidden="true">*</span>
+					</label>
+					<input
+						id="detail-full-name"
+						type="text"
+						required
+						bind:value={pageState.fullName}
+						disabled={fieldsDisabled}
+						placeholder={i18n.t('people.add.field.fullNamePlaceholder')}
+						class={inputClasses(cn(fieldError('fullName') && 'border-brand-error-border'))}
+					/>
+					{#if fieldError('fullName')}
+						<p role="alert" class="text-base font-medium text-brand-error-ink">
+							{fieldError('fullName')}
+						</p>
+					{/if}
+				</div>
+
+				<div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+					<div class="flex flex-col gap-1.5">
+						<label for="detail-alias" class="text-base font-semibold text-brand-ink">
+							{i18n.t('people.add.field.alias')}
+						</label>
+						<input
+							id="detail-alias"
+							type="text"
+							bind:value={pageState.alias}
+							disabled={fieldsDisabled}
+							placeholder={i18n.t('people.add.field.aliasPlaceholder')}
+							class={inputClasses()}
+						/>
+					</div>
+
+					<div class="flex flex-col gap-1.5">
+						<label for="detail-sex" class="text-base font-semibold text-brand-ink">
+							{i18n.t('people.add.field.sex')}
+						</label>
+						<select
+							id="detail-sex"
+							bind:value={pageState.sex}
+							disabled={fieldsDisabled}
+							class={inputClasses()}
+						>
+							<option value="">{i18n.t('people.add.field.sexUnspecified')}</option>
+							<option value="M">{i18n.t('people.add.field.sexMale')}</option>
+							<option value="F">{i18n.t('people.add.field.sexFemale')}</option>
+						</select>
+					</div>
+				</div>
+
+				<div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+					<FlexibleDateInput
+						id="detail-dob"
+						label={i18n.t('people.add.field.dateOfBirth')}
+						bind:value={pageState.dateOfBirth}
+						disabled={fieldsDisabled}
+						error={fieldError('dateOfBirth')}
+					/>
+					<FlexibleDateInput
+						id="detail-dod"
+						label={i18n.t('people.add.field.dateOfDeath')}
+						bind:value={pageState.dateOfDeath}
+						disabled={fieldsDisabled}
+						error={fieldError('dateOfDeath')}
+					/>
+				</div>
+
+				<div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+					<div class="flex flex-col gap-1.5">
+						<label for="detail-pob" class="text-base font-semibold text-brand-ink">
+							{i18n.t('people.add.field.placeOfBirth')}
+						</label>
+						<input
+							id="detail-pob"
+							type="text"
+							bind:value={pageState.placeOfBirth}
+							disabled={fieldsDisabled}
+							placeholder={i18n.t('people.add.field.placeOfBirthPlaceholder')}
+							class={inputClasses()}
+						/>
+					</div>
+
+					<div class="flex flex-col gap-1.5">
+						<label for="detail-pii" class="text-base font-semibold text-brand-ink">
+							{i18n.t('people.add.field.piiVisibility')}
+						</label>
+						<select
+							id="detail-pii"
+							bind:value={pageState.piiVisibility}
+							disabled={fieldsDisabled}
+							class={inputClasses()}
+						>
+							<option value="MASKED">{i18n.t('people.add.field.piiVisibility.MASKED')}</option>
+							<option value="UNMASKED_TO_PARENTS">
+								{i18n.t('people.add.field.piiVisibility.UNMASKED_TO_PARENTS')}
+							</option>
+							<option value="UNMASKED_TO_ALL">
+								{i18n.t('people.add.field.piiVisibility.UNMASKED_TO_ALL')}
+							</option>
+						</select>
+					</div>
+				</div>
+
+				<div class="flex flex-col gap-1.5">
+					<label for="detail-address" class="text-base font-semibold text-brand-ink">
+						{i18n.t('people.add.field.address')}
+					</label>
+					<textarea
+						id="detail-address"
+						rows="2"
+						bind:value={pageState.address}
+						disabled={fieldsDisabled}
+						placeholder={i18n.t('people.add.field.addressPlaceholder')}
+						class={inputClasses('min-h-20 resize-y')}></textarea>
+				</div>
+			</div>
+
+			<!-- Photo Card -->
+			<div
+				class="flex flex-col gap-4 rounded-2xl border-2 border-brand-border bg-brand-card p-5 shadow-xs sm:p-6 lg:col-span-1"
+			>
+				<h2 class="text-xl font-bold text-brand-ink">
+					{i18n.t('people.add.section.photo')}
+				</h2>
+
+				<div
+					class="mx-auto flex aspect-square w-full max-w-60 items-center justify-center overflow-hidden rounded-2xl border-2 border-brand-border bg-brand-surface"
+				>
+					{#if pageState.displayedPhotoSrc}
+						<img
+							src={pageState.displayedPhotoSrc}
+							alt={i18n.t('people.add.photo.previewAlt')}
+							class="size-full object-cover"
+						/>
+					{:else}
+						<i class="bi bi-person-fill text-8xl text-brand-muted/60" aria-hidden="true"></i>
+					{/if}
+				</div>
+
+				<input
+					bind:this={fileInputEl}
+					id="detail-photo-input"
+					type="file"
+					accept="image/jpeg,image/png,image/webp"
+					disabled={photoControlsDisabled}
+					onchange={handleFileChange}
+					aria-label={i18n.t('people.add.photo.choose')}
+					class="sr-only"
+				/>
+
+				{#if pageState.editMode}
+					<div class="flex flex-wrap justify-center gap-2">
+						<Button
+							variant="outline-primary"
+							onclick={() => fileInputEl?.click()}
+							disabled={photoControlsDisabled}
+						>
+							<i class="bi bi-camera text-lg leading-none" aria-hidden="true"></i>
+							<span>
+								{pageState.displayedPhotoSrc
+									? i18n.t('people.add.photo.replace')
+									: i18n.t('people.add.photo.choose')}
+							</span>
+						</Button>
+
+						{#if pageState.displayedPhotoSrc}
+							<Button
+								variant="danger-outline"
+								onclick={handleRemovePhoto}
+								disabled={photoControlsDisabled}
+							>
+								<i class="bi bi-trash text-lg leading-none" aria-hidden="true"></i>
+								<span>{i18n.t('people.add.photo.remove')}</span>
+							</Button>
+						{/if}
+					</div>
+
+					{#if photoErrorText}
+						<Alert icon="bi-exclamation-circle-fill">
+							<p>{photoErrorText}</p>
+						</Alert>
+					{/if}
+
+					<div
+						class="space-y-1 rounded-xl border-2 border-brand-border bg-brand-surface p-3 text-base text-brand-muted"
+					>
+						<p class="font-medium text-brand-ink">{i18n.t('people.add.photo.warning')}</p>
+						<p>{i18n.t('people.add.photo.constraints')}</p>
+					</div>
+				{/if}
+			</div>
+		</div>
+
+		<!-- Relationships Section -->
+		<div
+			class="flex flex-col gap-6 rounded-2xl border-2 border-brand-border bg-brand-card p-5 shadow-xs sm:p-6"
+		>
+			<h2 class="text-xl font-bold text-brand-ink">
+				{i18n.t('people.add.section.relationships')}
+			</h2>
+
+			<!-- Parents -->
+			<section aria-labelledby="detail-parents-heading" class="flex flex-col gap-3">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<h3 id="detail-parents-heading" class="text-lg font-bold text-brand-ink">
+						{i18n.t('people.add.rel.parentsTitle')}
+					</h3>
+					{#if pageState.editMode}
+						<Button
+							variant="outline-primary"
+							onclick={() => pageState.addRow('parent')}
+							disabled={fieldsDisabled}
+						>
+							<i class="bi bi-plus-lg text-base leading-none" aria-hidden="true"></i>
+							<span>{i18n.t('people.add.rel.addParentRow')}</span>
+						</Button>
+					{/if}
+				</div>
+
+				{#if pageState.parentRows.length === 0}
+					<p class="text-base text-brand-muted">{i18n.t('people.detail.emptyRelationships')}</p>
+				{:else}
+					<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
+						{#each pageState.parentRows as row, idx (row.rowId)}
+							<div
+								class="flex flex-col gap-3 border-b border-brand-border p-3 last:border-b-0 odd:bg-brand-card even:bg-brand-surface sm:flex-row sm:items-start"
+							>
+								<div class="min-w-0 flex-1">
+									{@render relationshipPersonCell(
+										'parent',
+										row.rowId,
+										row.selectedPerson,
+										`detail-parent-${idx}`
+									)}
+									{#if row.errorKey || row.errorMessage}
+										<p role="alert" class="mt-1.5 text-base font-medium text-brand-error-ink">
+											{row.errorKey ? i18n.t(row.errorKey) : row.errorMessage}
+										</p>
+									{/if}
+								</div>
+								{#if pageState.editMode}
+									<Button
+										variant="danger-outline"
+										size="icon"
+										disabled={fieldsDisabled}
+										onclick={() => pageState.removeRow('parent', row.rowId)}
+										aria-label={i18n.t('people.add.rel.removeRow')}
+										title={i18n.t('people.add.rel.removeRow')}
+									>
+										<i class="bi bi-trash text-base leading-none" aria-hidden="true"></i>
+									</Button>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</section>
+
+			<!-- Children -->
+			<section aria-labelledby="detail-children-heading" class="flex flex-col gap-3">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<h3 id="detail-children-heading" class="text-lg font-bold text-brand-ink">
+						{i18n.t('people.add.rel.childrenTitle')}
+					</h3>
+					{#if pageState.editMode}
+						<Button
+							variant="outline-primary"
+							onclick={() => pageState.addRow('child')}
+							disabled={fieldsDisabled}
+						>
+							<i class="bi bi-plus-lg text-base leading-none" aria-hidden="true"></i>
+							<span>{i18n.t('people.add.rel.addChildRow')}</span>
+						</Button>
+					{/if}
+				</div>
+
+				{#if pageState.childRows.length === 0}
+					<p class="text-base text-brand-muted">{i18n.t('people.detail.emptyRelationships')}</p>
+				{:else}
+					<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
+						{#each pageState.childRows as row, idx (row.rowId)}
+							<div
+								class="flex flex-col gap-3 border-b border-brand-border p-3 last:border-b-0 odd:bg-brand-card even:bg-brand-surface sm:flex-row sm:items-start"
+							>
+								<div class="min-w-0 flex-1">
+									{@render relationshipPersonCell(
+										'child',
+										row.rowId,
+										row.selectedPerson,
+										`detail-child-${idx}`
+									)}
+									{#if row.errorKey || row.errorMessage}
+										<p role="alert" class="mt-1.5 text-base font-medium text-brand-error-ink">
+											{row.errorKey ? i18n.t(row.errorKey) : row.errorMessage}
+										</p>
+									{/if}
+								</div>
+								{#if pageState.editMode}
+									<Button
+										variant="danger-outline"
+										size="icon"
+										disabled={fieldsDisabled}
+										onclick={() => pageState.removeRow('child', row.rowId)}
+										aria-label={i18n.t('people.add.rel.removeRow')}
+										title={i18n.t('people.add.rel.removeRow')}
+									>
+										<i class="bi bi-trash text-base leading-none" aria-hidden="true"></i>
+									</Button>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</section>
+
+			<!-- Partnerships -->
+			<section aria-labelledby="detail-partnerships-heading" class="flex flex-col gap-3">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<h3 id="detail-partnerships-heading" class="text-lg font-bold text-brand-ink">
+						{i18n.t('people.add.rel.partnershipsTitle')}
+					</h3>
+					{#if pageState.editMode}
+						<Button
+							variant="outline-primary"
+							onclick={() => pageState.addRow('partnership')}
+							disabled={fieldsDisabled}
+						>
+							<i class="bi bi-plus-lg text-base leading-none" aria-hidden="true"></i>
+							<span>{i18n.t('people.add.rel.addPartnershipRow')}</span>
+						</Button>
+					{/if}
+				</div>
+
+				{#if pageState.partnershipRows.length === 0}
+					<p class="text-base text-brand-muted">{i18n.t('people.detail.emptyRelationships')}</p>
+				{:else}
+					<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
+						{#each pageState.partnershipRows as row, idx (row.rowId)}
+							<div
+								class="flex flex-col gap-4 border-b border-brand-border p-4 last:border-b-0 odd:bg-brand-card even:bg-brand-surface"
+							>
+								<div class="flex flex-col gap-3 sm:flex-row sm:items-start">
+									<div class="min-w-0 flex-1">
+										{@render relationshipPersonCell(
+											'partnership',
+											row.rowId,
+											row.selectedPerson,
+											`detail-partner-${idx}`
+										)}
+									</div>
+									{#if pageState.editMode}
+										<Button
+											variant="danger-outline"
+											size="icon"
+											disabled={fieldsDisabled}
+											onclick={() => pageState.removeRow('partnership', row.rowId)}
+											aria-label={i18n.t('people.add.rel.removeRow')}
+											title={i18n.t('people.add.rel.removeRow')}
+										>
+											<i class="bi bi-trash text-base leading-none" aria-hidden="true"></i>
+										</Button>
+									{/if}
+								</div>
+
+								<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+									<div class="flex flex-col gap-1.5">
+										<label
+											for="detail-partnership-status-{idx}"
+											class="text-base font-semibold text-brand-ink"
+										>
+											{i18n.t('people.add.rel.statusColumn')}
+										</label>
+										<select
+											id="detail-partnership-status-{idx}"
+											value={row.status}
+											disabled={fieldsDisabled}
+											onchange={(e) =>
+												pageState.updatePartnershipRow(row.rowId, {
+													status: e.currentTarget.value as PartnershipStatus
+												})}
+											class={inputClasses('px-3 py-2')}
+										>
+											<option value="SPOUSE">{i18n.t('people.add.rel.status.SPOUSE')}</option>
+											<option value="EX_SPOUSE">{i18n.t('people.add.rel.status.EX_SPOUSE')}</option>
+										</select>
+									</div>
+
+									<FlexibleDateInput
+										id="detail-partnership-start-{idx}"
+										label={i18n.t('people.add.rel.startDateColumn')}
+										value={row.startDate}
+										disabled={fieldsDisabled}
+										compact
+										error={row.startDateErrorKey ? i18n.t(row.startDateErrorKey) : null}
+										onchange={(val: string) =>
+											pageState.updatePartnershipRow(row.rowId, { startDate: val })}
+									/>
+
+									<FlexibleDateInput
+										id="detail-partnership-end-{idx}"
+										label={i18n.t('people.add.rel.endDateColumn')}
+										value={row.endDate}
+										disabled={fieldsDisabled}
+										compact
+										error={row.endDateErrorKey ? i18n.t(row.endDateErrorKey) : null}
+										onchange={(val: string) =>
+											pageState.updatePartnershipRow(row.rowId, { endDate: val })}
+									/>
+								</div>
+
+								{#if row.errorKey || row.errorMessage}
+									<p role="alert" class="text-base font-medium text-brand-error-ink">
+										{row.errorKey ? i18n.t(row.errorKey) : row.errorMessage}
+									</p>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</section>
+		</div>
+
+		<!-- Centered Cancel & Save Action Row (only shown in Edit Mode; Save enabled only when dirty) -->
+		{#if pageState.editMode}
+			<div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+				<Button
+					variant="secondary"
+					size="lg"
+					onclick={pageState.cancelEdit}
+					disabled={pageState.saving}
+					class="min-w-36"
+				>
+					{i18n.t('common.cancel')}
+				</Button>
+				<Button type="submit" size="lg" disabled={!pageState.canSave} class="min-w-36">
+					<i
+						class="bi {pageState.saving ? 'bi-arrow-repeat' : 'bi-check-lg'} text-xl leading-none"
+						aria-hidden="true"
+					></i>
+					<span>
+						{pageState.saving ? i18n.t('common.saving') : i18n.t('people.detail.action.save')}
+					</span>
+				</Button>
+			</div>
+		{/if}
+	</form>
+</section>
+
+<!-- Quick Add Modal -->
+<Modal
+	open={pageState.quickAddTarget !== null}
+	onclose={pageState.closeQuickAddModal}
+	labelledBy="detail-quick-add-title"
+	describedBy="detail-quick-add-subtitle"
+	closeLabel={i18n.t('sidebar.close')}
+>
+	<div class="flex flex-col gap-5">
+		<div>
+			<h2 id="detail-quick-add-title" class="text-2xl font-bold text-brand-ink">
+				{i18n.t('people.add.quickAdd.title')}
+			</h2>
+			<p id="detail-quick-add-subtitle" class="mt-1 text-base leading-relaxed text-brand-muted">
+				{i18n.t('people.add.quickAdd.subtitle')}
+			</p>
+		</div>
+
+		{#if pageState.quickAddErrorMessage}
+			<Alert icon="bi-exclamation-circle-fill">
+				<p>{pageState.quickAddErrorMessage}</p>
+			</Alert>
+		{/if}
+
+		<form onsubmit={handleQuickAddSubmit} class="flex flex-col gap-4" novalidate>
+			<div class="flex flex-col gap-1.5">
+				<label for="detail-quick-add-name" class="text-base font-semibold text-brand-ink">
+					{i18n.t('people.add.field.fullName')}
+					<span class="text-brand-error-ink" aria-hidden="true">*</span>
+				</label>
+				<input
+					id="detail-quick-add-name"
+					type="text"
+					required
+					bind:value={pageState.quickAddFullName}
+					disabled={pageState.quickAddSubmitting}
+					class={inputClasses(cn(quickAddFieldError('fullName') && 'border-brand-error-border'))}
+				/>
+				{#if quickAddFieldError('fullName')}
+					<p role="alert" class="text-base font-medium text-brand-error-ink">
+						{quickAddFieldError('fullName')}
+					</p>
+				{/if}
+			</div>
+
+			<div class="flex flex-col gap-1.5">
+				<label for="detail-quick-add-sex" class="text-base font-semibold text-brand-ink">
+					{i18n.t('people.add.field.sex')}
+					<span class="text-brand-error-ink" aria-hidden="true">*</span>
+				</label>
+				<select
+					id="detail-quick-add-sex"
+					required
+					bind:value={pageState.quickAddSex}
+					disabled={pageState.quickAddSubmitting}
+					class={inputClasses(cn(quickAddFieldError('sex') && 'border-brand-error-border'))}
+				>
+					<option value="">{i18n.t('people.add.field.sexUnspecified')}</option>
+					<option value="M">{i18n.t('people.add.field.sexMale')}</option>
+					<option value="F">{i18n.t('people.add.field.sexFemale')}</option>
+				</select>
+				{#if quickAddFieldError('sex')}
+					<p role="alert" class="text-base font-medium text-brand-error-ink">
+						{quickAddFieldError('sex')}
+					</p>
+				{/if}
+			</div>
+
+			<FlexibleDateInput
+				id="detail-quick-add-dob"
+				label={i18n.t('people.add.field.dateOfBirth')}
+				bind:value={pageState.quickAddDateOfBirth}
+				disabled={pageState.quickAddSubmitting}
+				error={quickAddFieldError('dateOfBirth')}
+			/>
+
+			<div class="mt-2 flex flex-wrap items-center justify-center gap-3">
+				<Button
+					variant="secondary"
+					onclick={pageState.closeQuickAddModal}
+					disabled={pageState.quickAddSubmitting}
+				>
+					{i18n.t('common.cancel')}
+				</Button>
+				<Button
+					type="submit"
+					disabled={pageState.quickAddSubmitting ||
+						!pageState.quickAddFullName.trim() ||
+						!pageState.quickAddSex}
+				>
+					{pageState.quickAddSubmitting
+						? i18n.t('people.add.quickAdd.submitting')
+						: i18n.t('people.add.quickAdd.submit')}
+				</Button>
+			</div>
+		</form>
+	</div>
+</Modal>

@@ -171,8 +171,7 @@ function handleImportApiError(err: unknown, token: string, cookies: Cookies) {
 	if (!(err instanceof ApiError)) {
 		return fail(500, {
 			success: false as const,
-			errorKey: 'import.error.failed' as const,
-			backendMessage: null
+			errorKey: 'import.error.failed' as const
 		});
 	}
 
@@ -185,26 +184,20 @@ function handleImportApiError(err: unknown, token: string, cookies: Cookies) {
 	if (err.status === 403) {
 		return fail(403, {
 			success: false as const,
-			errorKey: 'import.error.forbidden' as const,
-			backendMessage: null
+			errorKey: 'import.error.forbidden' as const
 		});
 	}
 
 	if (err.status === 400 || err.status === 409 || err.status === 422) {
-		const rawDetail = err.problem?.detail;
-		const detail =
-			typeof rawDetail === 'string' && rawDetail.trim().length > 0 ? rawDetail.trim() : null;
 		return fail(err.status, {
 			success: false as const,
-			errorKey: 'import.error.badRequest' as const,
-			backendMessage: detail
+			errorKey: 'import.error.badRequest' as const
 		});
 	}
 
 	return fail(500, {
 		success: false as const,
-		errorKey: 'import.error.failed' as const,
-		backendMessage: null
+		errorKey: 'import.error.failed' as const
 	});
 }
 
@@ -213,8 +206,7 @@ async function executeFamTreeImport(formData: FormData, token: string, cookies: 
 	if (!validation.valid) {
 		return fail(400, {
 			success: false as const,
-			errorKey: validation.errorKey,
-			backendMessage: null
+			errorKey: validation.errorKey
 		});
 	}
 
@@ -244,8 +236,7 @@ export const actions: Actions = {
 		if (locals.user?.activeFamilyId == null) {
 			return fail(400, {
 				success: false as const,
-				errorKey: 'import.error.familyRequired' as const,
-				backendMessage: null
+				errorKey: 'import.error.familyRequired' as const
 			});
 		}
 
@@ -257,8 +248,7 @@ export const actions: Actions = {
 		if (!isSupportedImportType(importType)) {
 			return fail(400, {
 				success: false as const,
-				errorKey: 'import.error.unsupportedType' as const,
-				backendMessage: null
+				errorKey: 'import.error.unsupportedType' as const
 			});
 		}
 

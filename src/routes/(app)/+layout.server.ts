@@ -1,7 +1,12 @@
 import { FOOTER_CONTACT_EMAIL, FOOTER_CONTACT_INFO, FOOTER_COPYRIGHT } from '$app/env/private';
 import { redirect } from '@sveltejs/kit';
 import { ApiError, getCurrentUser, getFamilies } from '#lib/server/api.js';
-import { clearAuthCookie, hasImportAccess, revokeToken } from '#lib/server/auth.js';
+import {
+	clearAuthCookie,
+	hasImportAccess,
+	hasPersonWriteAccess,
+	revokeToken
+} from '#lib/server/auth.js';
 import type { LayoutServerLoad } from './$types';
 
 export interface SwitchableFamily {
@@ -50,6 +55,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 		isGlobalAdmin: locals.user.globalAdmin,
 		activeFamilyId: locals.user.activeFamilyId,
 		canAccessImport: hasImportAccess(locals.user, controllerAccess),
+		canAddPerson: hasPersonWriteAccess(locals.user, controllerAccess),
 		availableFamilies,
 		footer: {
 			copyright: FOOTER_COPYRIGHT,

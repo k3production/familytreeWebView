@@ -3,9 +3,9 @@ import { dev } from '$app/env';
 import type { Cookies } from '@sveltejs/kit';
 import type { SessionUser, UserRole } from '#lib/types/api.js';
 
-export const ACCESS_TOKEN_COOKIE = 'access_token';
-export const REFRESH_TOKEN_COOKIE = 'refresh_token';
-export const PENDING_AUTH_TOKEN_COOKIE = 'pending_auth_token';
+export const ACCESS_TOKEN_COOKIE = dev ? 'access_token' : '__Host-access_token';
+export const REFRESH_TOKEN_COOKIE = dev ? 'refresh_token' : '__Host-refresh_token';
+export const PENDING_AUTH_TOKEN_COOKIE = dev ? 'pending_auth_token' : '__Secure-pending_auth_token';
 
 const FALLBACK_REVOCATION_TTL_SECONDS = 24 * 60 * 60;
 const PENDING_AUTH_MAX_AGE_SECONDS = 10 * 60;
@@ -219,8 +219,9 @@ export function clearPendingAuthCookie(cookies: Cookies): void {
 	});
 }
 
-export function hasImportAccess(
+function hasControllerWriteAccess(
 	user: SessionUser | null | undefined,
+	keywords: readonly string[],
 	controllerAccess?: Record<string, 'READ' | 'READ_WRITE'> | null
 ): boolean {
 	if (!user) {
@@ -231,28 +232,57 @@ export function hasImportAccess(
 		return true;
 	}
 
-	const hasImportAuthority = user.authorities.some((authority) => {
+	const hasWriteAuthority = user.authorities.some((authority) => {
 		const normalized = authority.toUpperCase();
 		return (
 			normalized === 'ROLE_ADMIN' ||
 			normalized === 'ROLE_FAMILY_ADMIN' ||
-			(normalized.includes('IMPORT') && normalized.includes('WRITE'))
+			(normalized.includes('WRITE') && keywords.some((kw) => normalized.includes(kw)))
 		);
 	});
 
-	if (hasImportAuthority) {
+	if (hasWriteAuthority) {
 		return true;
 	}
 
 	if (controllerAccess && typeof controllerAccess === 'object') {
 		for (const [controller, access] of Object.entries(controllerAccess)) {
-			if (controller.toUpperCase().includes('IMPORT') && access === 'READ_WRITE') {
+			const normalized = controller.toUpperCase();
+			if (access === 'READ_WRITE' && keywords.some((kw) => normalized.includes(kw))) {
 				return true;
 			}
 		}
 	}
 
 	return false;
+}
+
+export function hasImportAccess(
+	user: SessionUser | null | undefined,
+	controllerAccess?: Record<string, 'READ' | 'READ_WRITE'> | null
+): boolean {
+	return hasControllerWriteAccess(user, ['IMPORT'], controllerAccess);
+}
+
+export function hasPersonWriteAccess(
+	user: SessionUser | null | undefined,
+	controllerAccess?: Record<string, 'READ' | 'READ_WRITE'> | null
+): boolean {
+	return hasControllerWriteAccess(user, ['PERSON'], controllerAccess);
+}
+
+export function hasPhotoWriteAccess(
+	user: SessionUser | null | undefined,
+	controllerAccess?: Record<string, 'READ' | 'READ_WRITE'> | null
+): boolean {
+	return hasControllerWriteAccess(user, ['PHOTO'], controllerAccess);
+}
+
+export function hasRelationshipWriteAccess(
+	user: SessionUser | null | undefined,
+	controllerAccess?: Record<string, 'READ' | 'READ_WRITE'> | null
+): boolean {
+	return hasControllerWriteAccess(user, ['RELATIONSHIP'], controllerAccess);
 }
 
 export function clearAuthCookie(cookies: Cookies): void {
