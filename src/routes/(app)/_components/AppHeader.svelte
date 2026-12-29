@@ -2,19 +2,20 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Button from '#lib/components/ui/Button.svelte';
-	import LanguageSwitcher from '#lib/components/ui/LanguageSwitcher.svelte';
-	import TextSizeSwitcher from '#lib/components/ui/TextSizeSwitcher.svelte';
 	import { linkButtonClasses } from '#lib/components/ui/styles.js';
 	import type { TranslationKey } from '#lib/i18n/messages.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
+	import { cn } from '#lib/utils/cn.js';
+	import UserAccountMenu from './UserAccountMenu.svelte';
 
 	interface Props {
+		username: string;
 		mobileSidebarOpen: boolean;
 		ontogglesidebar: () => void;
 		onclosesidebar: () => void;
 	}
 
-	let { mobileSidebarOpen, ontogglesidebar, onclosesidebar }: Props = $props();
+	let { username, mobileSidebarOpen, ontogglesidebar, onclosesidebar }: Props = $props();
 
 	const i18n = getI18nContext();
 
@@ -86,10 +87,11 @@
 </script>
 
 <header
-	class="sticky top-0 z-30 border-b-2 border-brand-border bg-brand-card px-3 py-3 shadow-xs sm:px-6"
+	class="sticky top-0 z-30 border-b-2 border-brand-border bg-brand-card px-3 py-2.5 shadow-xs sm:px-6 sm:py-3"
 >
-	<div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-		<div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+	<div class="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3 lg:flex-nowrap">
+		<!-- Left actions: Burger menu + Home button -->
+		<div class="order-1 flex shrink-0 items-center gap-2 sm:gap-3">
 			<!-- Burger menu button for smaller devices -->
 			<Button
 				variant="secondary"
@@ -113,49 +115,57 @@
 				<i class="bi bi-house-door-fill text-lg leading-none" aria-hidden="true"></i>
 				<span class="sr-only sm:not-sr-only">{i18n.t('header.mainPage')}</span>
 			</a>
-
-			<!-- Breadcrumbs -->
-			<nav aria-label={i18n.t('header.breadcrumb')} class="min-w-0 pl-1">
-				<ol class="flex flex-wrap items-center gap-1.5 text-base leading-relaxed sm:gap-2">
-					{#each breadcrumbs as crumb, index (crumb.href)}
-						<li class="flex items-center gap-1.5 sm:gap-2">
-							{#if index > 0}
-								<i class="bi bi-chevron-right text-sm text-brand-muted" aria-hidden="true"></i>
-							{/if}
-							{#if crumb.isCurrent}
-								<span aria-current="page" class="font-semibold text-brand-ink">
-									{crumb.label}
-								</span>
-							{:else if !crumb.isLinkable}
-								<span class="font-medium text-brand-muted">
-									{crumb.label}
-								</span>
-							{:else}
-								<a
-									href={resolve(crumb.href as '/(app)')}
-									class="inline-flex min-h-12 items-center rounded-lg px-2 font-medium text-brand-primary underline underline-offset-4 hover:text-brand-primary-hover focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
-								>
-									{crumb.label}
-								</a>
-							{/if}
-						</li>
-					{/each}
-				</ol>
-			</nav>
 		</div>
 
-		<!-- Right side: Text size + Logout button + Language switcher -->
-		<div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
-			<TextSizeSwitcher />
-
-			<form method="POST" action="/logout" class="shrink-0">
-				<Button type="submit" variant="danger-outline" title={i18n.t('header.logout')}>
-					<i class="bi bi-box-arrow-right text-lg leading-none" aria-hidden="true"></i>
-					<span class="sr-only sm:not-sr-only">{i18n.t('header.logout')}</span>
-				</Button>
-			</form>
-
-			<LanguageSwitcher />
+		<!-- Right side: Logged in as account menu -->
+		<div class="order-2 ml-auto shrink-0 lg:order-3 lg:ml-0">
+			<UserAccountMenu {username} />
 		</div>
+
+		<!-- Breadcrumbs: dedicated row on < lg, inline on lg+ -->
+		<nav
+			aria-label={i18n.t('header.breadcrumb')}
+			class="order-3 w-full border-t border-brand-border/60 pt-1.5 lg:order-2 lg:w-auto lg:min-w-0 lg:flex-1 lg:border-t-0 lg:pt-0 lg:pl-2"
+		>
+			<ol
+				class="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-base leading-relaxed whitespace-nowrap sm:gap-2"
+			>
+				{#each breadcrumbs as crumb, index (crumb.href)}
+					{@const hideRootOnMobile = index === 0 && breadcrumbs.length > 1}
+					<li
+						class={cn(
+							'flex shrink-0 items-center gap-1.5 sm:gap-2',
+							hideRootOnMobile && 'hidden sm:flex'
+						)}
+					>
+						{#if index > 0}
+							<i
+								class={cn(
+									'bi bi-chevron-right text-sm text-brand-muted',
+									index === 1 && 'hidden sm:inline'
+								)}
+								aria-hidden="true"
+							></i>
+						{/if}
+						{#if crumb.isCurrent}
+							<span aria-current="page" class="py-1 font-semibold text-brand-ink">
+								{crumb.label}
+							</span>
+						{:else if !crumb.isLinkable}
+							<span class="py-1 font-medium text-brand-muted">
+								{crumb.label}
+							</span>
+						{:else}
+							<a
+								href={resolve(crumb.href as '/(app)')}
+								class="inline-flex min-h-11 items-center rounded-lg px-1.5 font-medium text-brand-primary underline underline-offset-4 hover:bg-brand-surface hover:text-brand-primary-hover focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden sm:min-h-12 sm:px-2"
+							>
+								{crumb.label}
+							</a>
+						{/if}
+					</li>
+				{/each}
+			</ol>
+		</nav>
 	</div>
 </header>

@@ -13,4 +13,3 @@
 </script>
 
 <SearchPersonView state={pageState} />
-

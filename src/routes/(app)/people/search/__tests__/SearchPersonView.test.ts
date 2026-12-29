@@ -132,4 +132,3 @@ describe('SearchPersonView component flows', () => {
 		expect(onAddPerson).toHaveBeenCalledTimes(1);
 	});
 });
-

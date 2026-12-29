@@ -26,7 +26,12 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 <div class="flex min-h-dvh w-full flex-col overflow-x-clip bg-brand-surface text-brand-ink">
-	<AppHeader {mobileSidebarOpen} ontogglesidebar={toggleSidebar} onclosesidebar={closeSidebar} />
+	<AppHeader
+		username={data.username}
+		{mobileSidebarOpen}
+		ontogglesidebar={toggleSidebar}
+		onclosesidebar={closeSidebar}
+	/>
 
 	<div class="flex min-w-0 flex-1">
 		<AppSidebar

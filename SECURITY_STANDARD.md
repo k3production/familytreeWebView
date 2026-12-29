@@ -1,6 +1,6 @@
 # Security Standards
 
-This document defines the authentication, authorization, CSRF, PII protection, anti-indexing, anti-scraping, and HTTP/frontend hardening standards for this project. All contributors and AI coding assistants must adhere to these rules alongside [CODING_STANDARD.md](./CODING_STANDARD.md).
+This document defines the authentication, authorization, CSRF, PII protection, anti-indexing, anti-scraping, and HTTP/frontend hardening standards for this project. All contributors and AI coding assistants must adhere to these rules alongside [CODING_STANDARD.md](./CODING_STANDARD.md) and [UI_UX_STANDARD.md](./UI_UX_STANDARD.md).
 
 ---
 

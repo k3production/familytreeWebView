@@ -39,5 +39,6 @@ Run these before finishing code changes:
 
 ## Detailed Standards (Read When Relevant)
 
-- **[CODING_STANDARD.md](./CODING_STANDARD.md)** — Read before creating/refactoring pages, components, CRUD views, styles, routing, or i18n (covers CRUD UX patterns, decomposition rules, responsive breakpoints, and BFF data mapping).
+- **[CODING_STANDARD.md](./CODING_STANDARD.md)** — Read before creating/refactoring Svelte 5 logic, BFF API integration, validation, routing, or component/page decomposition.
+- **[UI_UX_STANDARD.md](./UI_UX_STANDARD.md)** — Read before designing or modifying UI, Tailwind styles, responsive layouts, accessibility, CRUD views, or i18n strings.
 - **[SECURITY_STANDARD.md](./SECURITY_STANDARD.md)** — Read before touching authentication, `hooks.server.ts`, cookies, `+server.ts` endpoints, HTTP headers, media proxying, or PII/anti-scraping logic.

@@ -30,4 +30,3 @@
 </svelte:head>
 
 <SearchPersonView state={pageState} />
-

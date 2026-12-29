@@ -2,6 +2,12 @@
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import { cn } from '#lib/utils/cn.js';
 
+	interface Props {
+		showLabels?: boolean;
+	}
+
+	let { showLabels = false }: Props = $props();
+
 	const i18n = getI18nContext();
 
 	const SEGMENT_BASE =
@@ -38,7 +44,7 @@
 			<path d="M30,0 V40 M0,20 H60" stroke="#FFFFFF" stroke-width="12" />
 			<path d="M30,0 V40 M0,20 H60" stroke="#C8102E" stroke-width="7" />
 		</svg>
-		<span class="sr-only sm:not-sr-only">EN</span>
+		<span class={showLabels ? undefined : 'sr-only sm:not-sr-only'}>EN</span>
 	</button>
 
 	<button
@@ -64,6 +70,6 @@
 			<rect width="60" height="20" fill="#CE1126" />
 			<rect y="20" width="60" height="20" fill="#FFFFFF" />
 		</svg>
-		<span class="sr-only sm:not-sr-only">ID</span>
+		<span class={showLabels ? undefined : 'sr-only sm:not-sr-only'}>ID</span>
 	</button>
 </div>

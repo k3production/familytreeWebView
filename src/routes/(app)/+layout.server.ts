@@ -51,6 +51,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 	}
 
 	return {
+		username: locals.user.username,
 		userRole: locals.user.role,
 		isGlobalAdmin: locals.user.globalAdmin,
 		activeFamilyId: locals.user.activeFamilyId,
