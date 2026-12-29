@@ -16,8 +16,8 @@
 		onUnauthorized: () => {
 			void goto(resolve('/login'));
 		},
-		onOpenPerson: (personId: number) => {
-			void goto(resolve('/(app)/people/[id]', { id: String(personId) }));
+		onOpenPerson: (personUrlId: string) => {
+			void goto(resolve('/(app)/people/[id]', { id: personUrlId }));
 		},
 		onAddPerson: () => {
 			void goto(resolve('/(app)/people/add'));

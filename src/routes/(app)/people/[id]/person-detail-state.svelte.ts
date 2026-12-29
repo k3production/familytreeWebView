@@ -10,7 +10,9 @@ import type {
 	ProjectedPersonDetail,
 	ProjectedPersonParentChild,
 	ProjectedPersonPartnership,
-	ProjectedPersonSummary
+	ProjectedPersonSibling,
+	ProjectedPersonSummary,
+	RelationshipSuggestion
 } from '#lib/types/people.js';
 import type {
 	PhotoMetadata,
@@ -53,13 +55,19 @@ export interface PersonDetailStateOptions {
 	parents: ProjectedPersonParentChild[];
 	children: ProjectedPersonParentChild[];
 	partnerships: ProjectedPersonPartnership[];
+	siblings?: ProjectedPersonSibling[];
+	suggestions?: RelationshipSuggestion[];
 	canEdit?: boolean | (() => boolean);
 	canUploadPhoto?: boolean | (() => boolean);
+	canEditRelationships?: boolean | (() => boolean);
 	hasActiveFamily?: boolean | (() => boolean);
 	api?: PeopleBffClient;
 	readPhotoMetadata?: PhotoMetadataReader;
 	onUnauthorized?: () => void;
-	onOpenRelatedPerson?: (personId: number) => void;
+	onOpenRelatedPerson?: (personUrlId: string) => void;
+	onParentsChanged?: (source: 'save' | 'suggestion') => Promise<void> | void;
+	initialBannerSuccess?: boolean;
+	initialSuggestionBannerKey?: TranslationKey | null;
 	nowProvider?: () => Date;
 }
 
@@ -92,10 +100,12 @@ export class PersonDetailState {
 	private readonly api: PeopleBffClient;
 	private readonly readPhotoMetadata: PhotoMetadataReader;
 	private readonly onUnauthorized: () => void;
-	private readonly onOpenRelatedPerson: (personId: number) => void;
+	private readonly onOpenRelatedPerson: (personUrlId: string) => void;
+	private readonly onParentsChanged: (source: 'save' | 'suggestion') => Promise<void> | void;
 	private readonly nowProvider: () => Date;
 	private readonly canEditGetter: () => boolean;
 	private readonly canUploadPhotoGetter: () => boolean;
+	private readonly canEditRelationshipsGetter: () => boolean;
 	private readonly hasActiveFamilyGetter: () => boolean;
 	private rowCounter = 0;
 
@@ -151,6 +161,16 @@ export class PersonDetailState {
 	parentRows = $state<EditableRelationshipRow[]>([]);
 	childRows = $state<EditableRelationshipRow[]>([]);
 	partnershipRows = $state<EditablePartnershipRow[]>([]);
+	siblings = $state<ProjectedPersonSibling[]>([]);
+
+	// Relationship suggestions
+	suggestions = $state<RelationshipSuggestion[]>([]);
+	applyingSuggestionIds = $state<Record<string, boolean>>({});
+	suggestionErrors = $state<Record<string, string>>({});
+	suggestionErrorKeys = $state<Record<string, TranslationKey>>({});
+	suggestionStatusOverrides = $state<Record<string, PartnershipStatus>>({});
+	applyingAllSuggestions = $state(false);
+	suggestionBannerKey = $state<TranslationKey | null>(null);
 
 	// Quick-add modal
 	quickAddedPersons = $state<QuickAddedRecord[]>([]);
@@ -169,14 +189,18 @@ export class PersonDetailState {
 		this.readPhotoMetadata = options.readPhotoMetadata ?? defaultReadPhotoMetadata;
 		this.onUnauthorized = options.onUnauthorized ?? (() => {});
 		this.onOpenRelatedPerson = options.onOpenRelatedPerson ?? (() => {});
+		this.onParentsChanged = options.onParentsChanged ?? (() => {});
 		this.nowProvider = options.nowProvider ?? getCurrentDate;
 
 		const canEditOpt = options.canEdit ?? true;
 		const canUploadOpt = options.canUploadPhoto ?? true;
+		const canEditRelOpt = options.canEditRelationships ?? canEditOpt;
 		const hasFamilyOpt = options.hasActiveFamily ?? true;
 		this.canEditGetter = typeof canEditOpt === 'function' ? canEditOpt : () => canEditOpt;
 		this.canUploadPhotoGetter =
 			typeof canUploadOpt === 'function' ? canUploadOpt : () => canUploadOpt;
+		this.canEditRelationshipsGetter =
+			typeof canEditRelOpt === 'function' ? canEditRelOpt : () => canEditRelOpt;
 		this.hasActiveFamilyGetter =
 			typeof hasFamilyOpt === 'function' ? hasFamilyOpt : () => hasFamilyOpt;
 
@@ -187,13 +211,30 @@ export class PersonDetailState {
 			...p,
 			person: { ...p.person }
 		}));
+		this.siblings = (options.siblings ?? []).map((s) => ({
+			person: { ...s.person },
+			sharedParentIds: [...s.sharedParentIds],
+			isHalfSibling: s.isHalfSibling
+		}));
+		this.suggestions = (options.suggestions ?? []).map((s) => ({
+			...s,
+			sourcePerson: { ...s.sourcePerson },
+			targetPerson: { ...s.targetPerson },
+			reasonContextNames: [...s.reasonContextNames]
+		}));
 
 		this.hydrateFromInitial();
+		if (options.initialBannerSuccess) {
+			this.bannerSuccess = true;
+		}
+		if (options.initialSuggestionBannerKey) {
+			this.suggestionBannerKey = options.initialSuggestionBannerKey;
+		}
 	}
 
 	private nextRowId(prefix: string): string {
 		this.rowCounter += 1;
-		return `${prefix}-${this.rowCounter}`;
+		return `${this.personId}-${prefix}-${this.rowCounter}`;
 	}
 
 	get canEdit(): boolean {
@@ -202,6 +243,10 @@ export class PersonDetailState {
 
 	get canUploadPhoto(): boolean {
 		return this.canUploadPhotoGetter();
+	}
+
+	get canEditRelationships(): boolean {
+		return this.canEditRelationshipsGetter();
 	}
 
 	get hasActiveFamily(): boolean {
@@ -235,17 +280,21 @@ export class PersonDetailState {
 		return this.photoFile !== null || (this.photoRemoved && this.initialPerson.photoId !== null);
 	}
 
-	get isRelationshipsDirty(): boolean {
-		// Compare parents
+	get isParentsDirty(): boolean {
 		const initialParentIds = this.initialParents.map((p) => p.person.id).sort((a, b) => a - b);
 		const currentParentIds = this.parentRows
 			.filter((r) => r.selectedPerson !== null)
 			.map((r) => r.selectedPerson!.id)
 			.sort((a, b) => a - b);
-		if (
+		return (
 			initialParentIds.length !== currentParentIds.length ||
 			initialParentIds.some((id, idx) => id !== currentParentIds[idx])
-		) {
+		);
+	}
+
+	get isRelationshipsDirty(): boolean {
+		// Compare parents
+		if (this.isParentsDirty) {
 			return true;
 		}
 
@@ -369,8 +418,8 @@ export class PersonDetailState {
 		this.editMode = false;
 	};
 
-	openRelatedPerson = (relatedId: number): void => {
-		this.onOpenRelatedPerson(relatedId);
+	openRelatedPerson = (person: ProjectedPersonSummary): void => {
+		this.onOpenRelatedPerson(person.urlId ?? String(person.id));
 	};
 
 	dismissSuccessBanner = (): void => {
@@ -380,6 +429,256 @@ export class PersonDetailState {
 	dismissErrorBanner = (): void => {
 		this.bannerErrorKey = null;
 		this.bannerErrorMessage = null;
+	};
+
+	dismissSuggestionBanner = (): void => {
+		this.suggestionBannerKey = null;
+	};
+
+	setSuggestionPartnershipStatus = (suggestionId: string, status: PartnershipStatus): void => {
+		this.suggestionStatusOverrides = {
+			...this.suggestionStatusOverrides,
+			[suggestionId]: status
+		};
+	};
+
+	getSuggestionPartnershipStatus(suggestion: RelationshipSuggestion): PartnershipStatus {
+		return this.suggestionStatusOverrides[suggestion.id] ?? suggestion.suggestedStatus ?? 'SPOUSE';
+	}
+
+	dismissSuggestion = (suggestionId: string): void => {
+		if (this.applyingSuggestionIds[suggestionId]) return;
+		this.suggestions = this.suggestions.filter((s) => s.id !== suggestionId);
+		const nextErrors = { ...this.suggestionErrors };
+		delete nextErrors[suggestionId];
+		this.suggestionErrors = nextErrors;
+		const nextErrorKeys = { ...this.suggestionErrorKeys };
+		delete nextErrorKeys[suggestionId];
+		this.suggestionErrorKeys = nextErrorKeys;
+	};
+
+	dismissAllSuggestions = (): void => {
+		if (this.applyingAllSuggestions) return;
+		this.suggestions = [];
+		this.suggestionErrors = {};
+		this.suggestionErrorKeys = {};
+	};
+
+	private removeSuggestionById(suggestionId: string): void {
+		this.suggestions = this.suggestions.filter((s) => s.id !== suggestionId);
+		const nextErrors = { ...this.suggestionErrors };
+		delete nextErrors[suggestionId];
+		this.suggestionErrors = nextErrors;
+		const nextErrorKeys = { ...this.suggestionErrorKeys };
+		delete nextErrorKeys[suggestionId];
+		this.suggestionErrorKeys = nextErrorKeys;
+	}
+
+	private pruneSatisfiedSuggestions(): void {
+		const parentIds = createNumberSet();
+		for (const p of this.initialParents) parentIds.add(p.person.id);
+		const childIds = createNumberSet();
+		for (const c of this.initialChildren) childIds.add(c.person.id);
+		const partnerIds = createNumberSet();
+		for (const p of this.initialPartnerships) partnerIds.add(p.person.id);
+
+		this.suggestions = this.suggestions.filter((s) => {
+			if (s.scope !== 'DIRECT') return true;
+			if (s.kind === 'ADD_PARENT') return !parentIds.has(s.sourcePerson.id);
+			if (s.kind === 'ADD_CHILD') return !childIds.has(s.targetPerson.id);
+			const otherId = s.sourcePerson.id === this.personId ? s.targetPerson.id : s.sourcePerson.id;
+			return !partnerIds.has(otherId);
+		});
+	}
+
+	acceptSuggestion = async (
+		suggestionId: string,
+		statusOverride?: PartnershipStatus,
+		options: { skipParentRefresh?: boolean } = {}
+	): Promise<boolean> => {
+		if (!this.canEditRelationships || !this.hasActiveFamily) return false;
+		if (this.applyingSuggestionIds[suggestionId]) return false;
+
+		const suggestion = this.suggestions.find((s) => s.id === suggestionId);
+		if (!suggestion) return false;
+
+		this.applyingSuggestionIds = { ...this.applyingSuggestionIds, [suggestionId]: true };
+		const clearedErrors = { ...this.suggestionErrors };
+		delete clearedErrors[suggestionId];
+		this.suggestionErrors = clearedErrors;
+		const clearedErrorKeys = { ...this.suggestionErrorKeys };
+		delete clearedErrorKeys[suggestionId];
+		this.suggestionErrorKeys = clearedErrorKeys;
+
+		try {
+			if (suggestion.kind === 'ADD_PARENT' || suggestion.kind === 'ADD_CHILD') {
+				const created = await this.api.createParentChild({
+					parentId: suggestion.sourcePerson.id,
+					childId: suggestion.targetPerson.id
+				});
+
+				if (suggestion.scope === 'DIRECT') {
+					if (suggestion.kind === 'ADD_PARENT' && suggestion.targetPerson.id === this.personId) {
+						if (!this.initialParents.some((p) => p.person.id === suggestion.sourcePerson.id)) {
+							const entry: ProjectedPersonParentChild = {
+								relationshipId: created.id,
+								person: { ...suggestion.sourcePerson }
+							};
+							this.initialParents = [...this.initialParents, entry];
+							if (!this.parentRows.some((r) => r.selectedPerson?.id === entry.person.id)) {
+								this.parentRows = [
+									...this.parentRows,
+									{
+										rowId: this.nextRowId('parent'),
+										existingRelationshipId: entry.relationshipId,
+										selectedPerson: { ...entry.person },
+										errorKey: null,
+										errorMessage: null
+									}
+								];
+							}
+						}
+					} else if (
+						suggestion.kind === 'ADD_CHILD' &&
+						suggestion.sourcePerson.id === this.personId
+					) {
+						if (!this.initialChildren.some((c) => c.person.id === suggestion.targetPerson.id)) {
+							const entry: ProjectedPersonParentChild = {
+								relationshipId: created.id,
+								person: { ...suggestion.targetPerson }
+							};
+							this.initialChildren = [...this.initialChildren, entry];
+							if (!this.childRows.some((r) => r.selectedPerson?.id === entry.person.id)) {
+								this.childRows = [
+									...this.childRows,
+									{
+										rowId: this.nextRowId('child'),
+										existingRelationshipId: entry.relationshipId,
+										selectedPerson: { ...entry.person },
+										errorKey: null,
+										errorMessage: null
+									}
+								];
+							}
+						}
+					}
+				}
+			} else {
+				const status = statusOverride ?? this.getSuggestionPartnershipStatus(suggestion);
+				const created = await this.api.createPartnership({
+					personAId: suggestion.sourcePerson.id,
+					personBId: suggestion.targetPerson.id,
+					status
+				});
+
+				if (suggestion.scope === 'DIRECT') {
+					const partnerPerson =
+						suggestion.sourcePerson.id === this.personId
+							? suggestion.targetPerson
+							: suggestion.sourcePerson;
+					if (!this.initialPartnerships.some((p) => p.person.id === partnerPerson.id)) {
+						const entry: ProjectedPersonPartnership = {
+							relationshipId: created.id,
+							person: { ...partnerPerson },
+							status,
+							startDate: created.startDate ?? '',
+							endDate: created.endDate ?? ''
+						};
+						this.initialPartnerships = [...this.initialPartnerships, entry];
+						if (!this.partnershipRows.some((r) => r.selectedPerson?.id === entry.person.id)) {
+							this.partnershipRows = [
+								...this.partnershipRows,
+								{
+									rowId: this.nextRowId('partnership'),
+									existingRelationshipId: entry.relationshipId,
+									selectedPerson: { ...entry.person },
+									status: entry.status,
+									startDate: entry.startDate,
+									endDate: entry.endDate,
+									errorKey: null,
+									errorMessage: null,
+									startDateErrorKey: null,
+									endDateErrorKey: null,
+									fieldErrors: {}
+								}
+							];
+						}
+					}
+				}
+			}
+
+			this.removeSuggestionById(suggestionId);
+			this.suggestionBannerKey = 'people.detail.suggestions.appliedSuccess';
+			const addedDirectParent =
+				suggestion.scope === 'DIRECT' &&
+				suggestion.kind === 'ADD_PARENT' &&
+				suggestion.targetPerson.id === this.personId;
+			if (addedDirectParent && !options.skipParentRefresh) {
+				await this.onParentsChanged('suggestion');
+			}
+			return true;
+		} catch (err) {
+			if (err instanceof BffClientError) {
+				if (err.status === 401) {
+					this.onUnauthorized();
+					return false;
+				}
+				if (err.status === 409) {
+					this.removeSuggestionById(suggestionId);
+					this.suggestionBannerKey = 'people.detail.suggestions.alreadyExists';
+					return true;
+				}
+				if (err.status === 403) {
+					this.suggestionErrorKeys = {
+						...this.suggestionErrorKeys,
+						[suggestionId]: 'people.add.error.forbidden'
+					};
+					return false;
+				}
+				this.suggestionErrors = { ...this.suggestionErrors, [suggestionId]: err.message };
+			} else {
+				this.suggestionErrorKeys = {
+					...this.suggestionErrorKeys,
+					[suggestionId]: 'people.add.error.retryable'
+				};
+			}
+			return false;
+		} finally {
+			const nextApplying = { ...this.applyingSuggestionIds };
+			delete nextApplying[suggestionId];
+			this.applyingSuggestionIds = nextApplying;
+		}
+	};
+
+	acceptAllSuggestions = async (): Promise<void> => {
+		if (!this.canEditRelationships || !this.hasActiveFamily || this.applyingAllSuggestions) return;
+		const ids = this.suggestions.map((s) => s.id);
+		if (ids.length === 0) return;
+
+		this.applyingAllSuggestions = true;
+		let addedAnyDirectParent = false;
+		try {
+			for (const id of ids) {
+				const targetSuggestion = this.suggestions.find((s) => s.id === id);
+				const ok = await this.acceptSuggestion(id, undefined, { skipParentRefresh: true });
+				if (
+					ok &&
+					targetSuggestion?.scope === 'DIRECT' &&
+					targetSuggestion.kind === 'ADD_PARENT' &&
+					targetSuggestion.targetPerson.id === this.personId
+				) {
+					addedAnyDirectParent = true;
+				}
+				if (!ok && !this.suggestions.some((s) => s.id === id)) {
+					break;
+				}
+			}
+			if (addedAnyDirectParent) {
+				await this.onParentsChanged('suggestion');
+			}
+		} finally {
+			this.applyingAllSuggestions = false;
+		}
 	};
 
 	isQuickAddedPerson(personId: number): boolean {
@@ -786,6 +1085,7 @@ export class PersonDetailState {
 		}
 
 		this.saving = true;
+		const parentsChanged = this.isParentsDirty;
 
 		try {
 			// 1. Update person fields if changed
@@ -940,8 +1240,12 @@ export class PersonDetailState {
 			this.initialPartnerships = nextPartnerships;
 			this.quickAddedPersons = [];
 			this.hydrateFromInitial();
+			this.pruneSatisfiedSuggestions();
 			this.editMode = false;
 			this.bannerSuccess = true;
+			if (parentsChanged) {
+				await this.onParentsChanged('save');
+			}
 			return true;
 		} catch (err) {
 			if (err instanceof BffClientError) {

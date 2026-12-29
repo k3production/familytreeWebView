@@ -46,6 +46,7 @@ describe('SearchPersonView component flows', () => {
 	it('tries ID first when query is numeric, displays match, and opens person page on click', async () => {
 		const foundById: ProjectedPersonSummary = {
 			id: 42,
+			urlId: 'opaque-token-for-42',
 			fullName: 'Budi Santoso',
 			dateOfBirth: '1970-05-01',
 			sex: 'M',
@@ -74,7 +75,7 @@ describe('SearchPersonView component flows', () => {
 		expect(searchPersons).not.toHaveBeenCalled();
 
 		await fireEvent.click(result);
-		expect(onOpenPerson).toHaveBeenCalledWith(42);
+		expect(onOpenPerson).toHaveBeenCalledWith('opaque-token-for-42');
 	});
 
 	it('falls back from ID -> fullName -> alias in exact order', async () => {

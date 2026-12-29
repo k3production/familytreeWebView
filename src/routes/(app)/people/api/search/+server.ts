@@ -51,7 +51,9 @@ export const POST: RequestHandler = async ({ request, url, locals, cookies }) =>
 			},
 			{ page: 0, size }
 		);
-		const content = Array.isArray(page?.content) ? page.content.map(projectPersonSummary) : [];
+		const content = Array.isArray(page?.content)
+			? page.content.map((p) => projectPersonSummary(p, auth.user.activeFamilyId))
+			: [];
 		return json({ content });
 	} catch (err) {
 		return mapApiErrorToBffResponse(err, auth.token, cookies);

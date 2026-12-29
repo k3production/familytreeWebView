@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { inputClasses } from '#lib/components/ui/styles.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
@@ -88,25 +89,47 @@
 		}, debounceMs);
 	}
 
+	function cancelPendingSearch(): void {
+		if (debounceTimer) {
+			clearTimeout(debounceTimer);
+			debounceTimer = null;
+		}
+		requestSeq += 1;
+		searching = false;
+	}
+
+	onDestroy(() => {
+		cancelPendingSearch();
+	});
+
 	function handlePick(person: ProjectedPersonSummary): void {
+		cancelPendingSearch();
 		query = '';
 		results = [];
 		dropdownOpen = false;
 		searchDone = false;
+		searchError = false;
 		onselect(person);
 	}
 
 	function handleClear(): void {
+		cancelPendingSearch();
 		query = '';
 		results = [];
 		dropdownOpen = false;
 		searchDone = false;
+		searchError = false;
 		onselect(null);
 	}
 
 	function handleQuickAddClick(): void {
 		const initial = query.trim();
+		cancelPendingSearch();
+		query = '';
+		results = [];
 		dropdownOpen = false;
+		searchDone = false;
+		searchError = false;
 		onopenQuickAdd(initial);
 	}
 </script>

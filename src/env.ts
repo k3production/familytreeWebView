@@ -20,5 +20,10 @@ export const variables = defineEnvVars({
 	FOOTER_CONTACT_EMAIL: {
 		description: 'Contact email address displayed in the application footer',
 		schema: (value) => value?.trim() || 'admin@k3familytree.example.com'
+	},
+	PERSON_ID_SECRET: {
+		description:
+			'Private server-side secret key used to encrypt and authenticate person detail URL tokens',
+		schema: (value) => value?.trim() || ''
 	}
 });

@@ -25,6 +25,7 @@ declare module '$app/env/private' {
 	export const FOOTER_COPYRIGHT: string;
 	export const FOOTER_CONTACT_INFO: string;
 	export const FOOTER_CONTACT_EMAIL: string;
+	export const PERSON_ID_SECRET: string;
 }
 
 export {};

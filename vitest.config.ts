@@ -7,6 +7,7 @@ export default defineConfig({
 	resolve: {
 		conditions: ['browser'],
 		alias: {
+			'$app/env/private': path.resolve(import.meta.dirname, 'src/test-mocks/app-env-private.ts'),
 			'$app/env': path.resolve(import.meta.dirname, 'src/test-mocks/app-env.ts')
 		}
 	},

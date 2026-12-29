@@ -35,15 +35,20 @@
 	const i18n = getI18nContext();
 	const todayIso = getTodayIsoDate();
 
-	let yearOnlyMode = $state(isYearOnlyDate(value));
+	let manualYearOnlyMode = $state(false);
 	let nativePickerEl = $state<HTMLInputElement | null>(null);
 
+	const yearOnlyMode = $derived.by(() => {
+		if (isFullIsoDate(value)) return false;
+		if (isYearOnlyDate(value)) return true;
+		return manualYearOnlyMode;
+	});
 	const exactDisplayValue = $derived(isFullIsoDate(value) ? formatIsoToDmy(value) : value);
 	const nativePickerValue = $derived(isFullIsoDate(value) ? value : '');
 
 	function switchMode(toYearOnly: boolean): void {
 		if (disabled || yearOnlyMode === toYearOnly) return;
-		yearOnlyMode = toYearOnly;
+		manualYearOnlyMode = toYearOnly;
 		const trimmed = value.trim();
 		if (toYearOnly) {
 			const iso = parseDmyToIso(trimmed) ?? trimmed;

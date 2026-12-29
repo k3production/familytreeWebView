@@ -131,7 +131,7 @@
 					>
 						<button
 							type="button"
-							onclick={() => pageState.openPerson(person.id)}
+							onclick={() => pageState.openPerson(person)}
 							class="flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-brand-primary/10 focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
 						>
 							<div class="min-w-0 flex-1">

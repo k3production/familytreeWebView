@@ -10,6 +10,9 @@
   - Decide whether to add an idle session timeout.
 - [ ] **Verify JWT cryptographic signature in SvelteKit**
   - Update `parseJwtUser` in `src/lib/server/auth.ts` to verify the JWT signature using the backend signing secret or public key (not just Base64 payload decoding).
+- [ ] **Move `PERSON_ID_SECRET` to a secrets manager for production deployment**
+  - Provision a strong, randomly generated (32+ byte) `PERSON_ID_SECRET` in the production secrets manager / deployment environment rather than keeping it in `.env` files.
+  - Ensure the secret is kept consistent across all BFF instances/restarts if person detail URLs need to remain stable, and plan for key rotation if required.
 - [ ] **Enable strict CSP and production cookie hardening**
   - Configure `csp` (`mode: 'auto'`) in `vite.config.ts`.
   - Use the `__Host-` cookie prefix in production (`!dev`) and consider `sameSite: 'strict'`.

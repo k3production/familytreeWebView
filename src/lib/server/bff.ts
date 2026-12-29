@@ -1,6 +1,7 @@
 import { json, type Cookies } from '@sveltejs/kit';
 import { ApiError, getCurrentUser } from '#lib/server/api.js';
 import { clearAuthCookie, revokeToken } from '#lib/server/auth.js';
+import { encodePersonId } from '#lib/server/person-id.js';
 import type { PersonResponse, SessionUser } from '#lib/types/api.js';
 import type { BffErrorPayload, ProjectedPersonSummary } from '#lib/types/people.js';
 
@@ -176,9 +177,13 @@ export function mapApiErrorToBffResponse(err: unknown, token: string, cookies: C
 	return json(payload, { status: 503 });
 }
 
-export function projectPersonSummary(person: PersonResponse): ProjectedPersonSummary {
+export function projectPersonSummary(
+	person: PersonResponse,
+	familyId?: number | null
+): ProjectedPersonSummary {
 	return {
 		id: person.id,
+		urlId: encodePersonId(person.id, familyId),
 		fullName: person.fullName,
 		dateOfBirth: typeof person.dateOfBirth === 'string' ? person.dateOfBirth : null,
 		sex: person.sex === 'M' || person.sex === 'F' ? person.sex : null,

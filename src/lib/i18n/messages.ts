@@ -411,7 +411,46 @@ const en = {
 	'people.detail.successUpdated': 'Family member updated successfully.',
 	'people.detail.emptyRelationships': 'None linked yet.',
 	'people.detail.viewRelated': 'View profile',
-	'people.detail.idLabel': 'ID'
+	'people.detail.idLabel': 'ID',
+	'people.detail.siblings.title': 'Siblings',
+	'people.detail.siblings.readOnlyBadge': 'Read-only',
+	'people.detail.siblings.derivedNotice':
+		'Derived automatically from shared parents. To add or update siblings, open a parent profile and edit their children.',
+	'people.detail.siblings.editPendingNotice':
+		'Changes to Parents in edit mode will not update this read-only siblings list until after you finish saving.',
+	'people.detail.siblings.halfSiblingBadge': 'Half-sibling',
+	'people.detail.siblings.emptyNoParents':
+		'No parents linked yet. Link at least one parent to display siblings.',
+	'people.detail.siblings.emptyNone': 'No siblings found for the linked parents.',
+	'people.detail.suggestions.heading': 'Suggested Relationships',
+	'people.detail.suggestions.subtitle':
+		'Based on existing family links, these relationships appear to be missing. Review and add any that are accurate.',
+	'people.detail.suggestions.applyAll': 'Add All',
+	'people.detail.suggestions.applyingAll': 'Adding...',
+	'people.detail.suggestions.dismissAll': 'Dismiss All',
+	'people.detail.suggestions.accept': 'Add',
+	'people.detail.suggestions.accepting': 'Adding...',
+	'people.detail.suggestions.dismiss': 'Dismiss',
+	'people.detail.suggestions.appliedSuccess': 'Suggested relationship added successfully.',
+	'people.detail.suggestions.alreadyExists': 'That relationship already exists.',
+	'people.detail.suggestions.indirectBadge': 'Related members',
+	'people.detail.suggestions.action.addParent.prefix': 'Add',
+	'people.detail.suggestions.action.addParent.middle': 'as parent of',
+	'people.detail.suggestions.action.addChild.prefix': 'Add',
+	'people.detail.suggestions.action.addChild.middle': 'as child of',
+	'people.detail.suggestions.action.addPartner.prefix': 'Link',
+	'people.detail.suggestions.action.addPartner.middle': 'and',
+	'people.detail.suggestions.action.addPartner.suffix': 'as partners',
+	'people.detail.suggestions.reasonLabel': 'Reason:',
+	'people.detail.suggestions.reason.coParent': 'Co-parent of',
+	'people.detail.suggestions.reason.parentSpouse': 'Spouse of',
+	'people.detail.suggestions.reason.parentExSpouse': 'Former spouse of',
+	'people.detail.suggestions.reason.partnerChild': 'Child of spouse',
+	'people.detail.suggestions.reason.exPartnerChild': 'Child of former spouse',
+	'people.detail.suggestions.reason.parentsUnlinked': 'Both are parents of',
+	'people.detail.suggestions.reason.childMissingSpouseParent': 'Spouse of',
+	'people.detail.suggestions.reason.childMissingExSpouseParent': 'Former spouse of',
+	'people.detail.suggestions.statusLabel': 'Partnership status'
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -827,7 +866,46 @@ const id: Record<TranslationKey, string> = {
 	'people.detail.successUpdated': 'Data anggota keluarga berhasil diperbarui.',
 	'people.detail.emptyRelationships': 'Belum ada hubungan.',
 	'people.detail.viewRelated': 'Lihat profil',
-	'people.detail.idLabel': 'ID'
+	'people.detail.idLabel': 'ID',
+	'people.detail.siblings.title': 'Saudara Kandung',
+	'people.detail.siblings.readOnlyBadge': 'Hanya baca',
+	'people.detail.siblings.derivedNotice':
+		'Diperoleh otomatis dari orang tua yang sama. Untuk menambah atau mengubah saudara, buka profil orang tua dan ubah daftar anaknya.',
+	'people.detail.siblings.editPendingNotice':
+		'Perubahan pada Orang Tua dalam mode ubah tidak akan memperbarui daftar saudara hanya-baca ini sampai Anda selesai menyimpan.',
+	'people.detail.siblings.halfSiblingBadge': 'Saudara seayah/seibu',
+	'people.detail.siblings.emptyNoParents':
+		'Belum ada orang tua terhubung. Hubungkan minimal satu orang tua untuk menampilkan saudara.',
+	'people.detail.siblings.emptyNone': 'Tidak ada saudara yang ditemukan untuk orang tua terhubung.',
+	'people.detail.suggestions.heading': 'Saran Hubungan Keluarga',
+	'people.detail.suggestions.subtitle':
+		'Berdasarkan hubungan keluarga yang ada, hubungan berikut tampaknya belum tercatat. Tinjau dan tambahkan yang sesuai.',
+	'people.detail.suggestions.applyAll': 'Tambahkan Semua',
+	'people.detail.suggestions.applyingAll': 'Menambahkan...',
+	'people.detail.suggestions.dismissAll': 'Abaikan Semua',
+	'people.detail.suggestions.accept': 'Tambahkan',
+	'people.detail.suggestions.accepting': 'Menambahkan...',
+	'people.detail.suggestions.dismiss': 'Abaikan',
+	'people.detail.suggestions.appliedSuccess': 'Saran hubungan berhasil ditambahkan.',
+	'people.detail.suggestions.alreadyExists': 'Hubungan tersebut sudah tercatat.',
+	'people.detail.suggestions.indirectBadge': 'Anggota terkait',
+	'people.detail.suggestions.action.addParent.prefix': 'Tambahkan',
+	'people.detail.suggestions.action.addParent.middle': 'sebagai orang tua dari',
+	'people.detail.suggestions.action.addChild.prefix': 'Tambahkan',
+	'people.detail.suggestions.action.addChild.middle': 'sebagai anak dari',
+	'people.detail.suggestions.action.addPartner.prefix': 'Hubungkan',
+	'people.detail.suggestions.action.addPartner.middle': 'dan',
+	'people.detail.suggestions.action.addPartner.suffix': 'sebagai pasangan',
+	'people.detail.suggestions.reasonLabel': 'Alasan:',
+	'people.detail.suggestions.reason.coParent': 'Sama-sama orang tua dari',
+	'people.detail.suggestions.reason.parentSpouse': 'Pasangan dari',
+	'people.detail.suggestions.reason.parentExSpouse': 'Mantan pasangan dari',
+	'people.detail.suggestions.reason.partnerChild': 'Anak dari pasangan',
+	'people.detail.suggestions.reason.exPartnerChild': 'Anak dari mantan pasangan',
+	'people.detail.suggestions.reason.parentsUnlinked': 'Keduanya orang tua dari',
+	'people.detail.suggestions.reason.childMissingSpouseParent': 'Pasangan dari',
+	'people.detail.suggestions.reason.childMissingExSpouseParent': 'Mantan pasangan dari',
+	'people.detail.suggestions.statusLabel': 'Status pasangan'
 };
 
 export const MESSAGES: Record<Locale, Record<TranslationKey, string>> = {

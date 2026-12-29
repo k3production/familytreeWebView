@@ -17,6 +17,10 @@ Run these before finishing code changes:
 
 ## Always-Apply Guardrails
 
+### Workflow & Planning
+
+- **Plan first, no unapproved implementation:** Whenever the user asks for a feature, change, or fix, always present a clear plan first without modifying code or files, and wait for the user's explicit approval before implementing (unless the user explicitly asks to implement immediately).
+
 ### Svelte 5 & Architecture
 
 - Use Svelte 5 runes exclusively (`$props`, `$state`, `$state.raw`, `$derived`, `{#snippet}` / `{@render}`). Never use legacy `$:`, `export let`, `createEventDispatcher`, or `<slot />`.

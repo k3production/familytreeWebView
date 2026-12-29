@@ -104,7 +104,7 @@ export const POST: RequestHandler = async ({ request, url, locals, cookies }) =>
 
 	try {
 		const created = await createPerson(auth.token, payload);
-		return json(projectPersonSummary(created), { status: 201 });
+		return json(projectPersonSummary(created, auth.user.activeFamilyId), { status: 201 });
 	} catch (err) {
 		return mapApiErrorToBffResponse(err, auth.token, cookies);
 	}

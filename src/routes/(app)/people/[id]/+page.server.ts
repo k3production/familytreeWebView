@@ -11,15 +11,20 @@ import {
 	clearAuthCookie,
 	hasPersonWriteAccess,
 	hasPhotoWriteAccess,
+	hasRelationshipWriteAccess,
 	revokeToken
 } from '#lib/server/auth.js';
-import { parsePositiveIntId, projectPersonSummary } from '#lib/server/bff.js';
+import { projectPersonSummary } from '#lib/server/bff.js';
+import { decodePersonId, encodePersonId } from '#lib/server/person-id.js';
+import { loadRelationshipSuggestions } from '#lib/server/relationship-suggestions.js';
 import type { PersonResponse } from '#lib/types/api.js';
 import type {
 	ProjectedPersonDetail,
 	ProjectedPersonParentChild,
 	ProjectedPersonPartnership,
-	ProjectedPersonSummary
+	ProjectedPersonSibling,
+	ProjectedPersonSummary,
+	RelationshipSuggestion
 } from '#lib/types/people.js';
 import type { PageServerLoad } from './$types';
 
@@ -41,9 +46,10 @@ function projectPersonDetail(person: PersonResponse): ProjectedPersonDetail {
 	};
 }
 
-function fallbackSummary(id: number): ProjectedPersonSummary {
+function fallbackSummary(id: number, familyId: number | null): ProjectedPersonSummary {
 	return {
 		id,
+		urlId: encodePersonId(id, familyId),
 		fullName: `#${id}`,
 		dateOfBirth: null,
 		sex: null,
@@ -60,28 +66,36 @@ export const load: PageServerLoad = async ({
 	parents: ProjectedPersonParentChild[];
 	children: ProjectedPersonParentChild[];
 	partnerships: ProjectedPersonPartnership[];
+	siblings: ProjectedPersonSibling[];
+	suggestions: RelationshipSuggestion[];
 	canEdit: boolean;
 	canUploadPhoto: boolean;
+	canEditRelationships: boolean;
 	activeFamilyId: number | null;
 }> => {
 	if (!locals.user || !locals.token) {
 		redirect(303, '/login');
 	}
 
-	const personId = parsePositiveIntId(params.id);
+	const activeFamilyId = locals.user.activeFamilyId;
+	const personId = decodePersonId(params.id, activeFamilyId);
 	if (personId === null) {
 		error(404, 'Person not found.');
 	}
 
 	let canEdit = hasPersonWriteAccess(locals.user);
 	let canUploadPhoto = hasPhotoWriteAccess(locals.user);
+	let canEditRelationships = hasRelationshipWriteAccess(locals.user);
 
-	if (!canEdit || !canUploadPhoto) {
+	if (!canEdit || !canUploadPhoto || !canEditRelationships) {
 		try {
 			const currentUser = await getCurrentUser(locals.token);
 			canEdit = canEdit || hasPersonWriteAccess(locals.user, currentUser.controllerAccess);
 			canUploadPhoto =
 				canUploadPhoto || hasPhotoWriteAccess(locals.user, currentUser.controllerAccess);
+			canEditRelationships =
+				canEditRelationships ||
+				hasRelationshipWriteAccess(locals.user, currentUser.controllerAccess);
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 401) {
 				revokeToken(locals.token);
@@ -109,46 +123,120 @@ export const load: PageServerLoad = async ({
 			relatedIds.add(otherId);
 		}
 
+		const uniqueParentIds = [...new Set(parentsRes.map((p) => p.parentId))];
+
 		const summaryMap = new Map<number, ProjectedPersonSummary>();
-		await Promise.all(
-			[...relatedIds].map(async (relPersonId) => {
+		const parentChildrenByParentId = new Map<number, number[]>();
+
+		await Promise.all([
+			...[...relatedIds].map(async (relPersonId) => {
 				try {
 					const related = await getPersonById(token, relPersonId);
-					summaryMap.set(relPersonId, projectPersonSummary(related));
+					summaryMap.set(relPersonId, projectPersonSummary(related, activeFamilyId));
 				} catch {
-					summaryMap.set(relPersonId, fallbackSummary(relPersonId));
+					summaryMap.set(relPersonId, fallbackSummary(relPersonId, activeFamilyId));
+				}
+			}),
+			...uniqueParentIds.map(async (parentId) => {
+				try {
+					const parentChildren = await getPersonChildren(token, parentId);
+					parentChildrenByParentId.set(
+						parentId,
+						parentChildren.map((rel) => rel.childId)
+					);
+				} catch {
+					parentChildrenByParentId.set(parentId, []);
 				}
 			})
-		);
+		]);
+
+		const siblingSharedParents = new Map<number, Set<number>>();
+		for (const parentId of uniqueParentIds) {
+			const childIds = parentChildrenByParentId.get(parentId) ?? [];
+			for (const childId of childIds) {
+				if (childId === personId) continue;
+				let shared = siblingSharedParents.get(childId);
+				if (!shared) {
+					shared = new Set<number>();
+					siblingSharedParents.set(childId, shared);
+				}
+				shared.add(parentId);
+			}
+		}
+
+		const missingSiblingIds = [...siblingSharedParents.keys()].filter((id) => !summaryMap.has(id));
+		if (missingSiblingIds.length > 0) {
+			await Promise.all(
+				missingSiblingIds.map(async (siblingId) => {
+					try {
+						const sibling = await getPersonById(token, siblingId);
+						summaryMap.set(siblingId, projectPersonSummary(sibling, activeFamilyId));
+					} catch {
+						summaryMap.set(siblingId, fallbackSummary(siblingId, activeFamilyId));
+					}
+				})
+			);
+		}
+
+		const siblings: ProjectedPersonSibling[] = [...siblingSharedParents.entries()]
+			.map(([siblingId, sharedParents]) => {
+				const sharedParentIds = [...sharedParents];
+				return {
+					person: summaryMap.get(siblingId) ?? fallbackSummary(siblingId, activeFamilyId),
+					sharedParentIds,
+					isHalfSibling:
+						uniqueParentIds.length > 1 && sharedParentIds.length < uniqueParentIds.length
+				};
+			})
+			.sort((a, b) => {
+				const byName = a.person.fullName.localeCompare(b.person.fullName);
+				return byName !== 0 ? byName : a.person.id - b.person.id;
+			});
 
 		const parents: ProjectedPersonParentChild[] = parentsRes.map((rel) => ({
 			relationshipId: rel.id,
-			person: summaryMap.get(rel.parentId) ?? fallbackSummary(rel.parentId)
+			person: summaryMap.get(rel.parentId) ?? fallbackSummary(rel.parentId, activeFamilyId)
 		}));
 
 		const children: ProjectedPersonParentChild[] = childrenRes.map((rel) => ({
 			relationshipId: rel.id,
-			person: summaryMap.get(rel.childId) ?? fallbackSummary(rel.childId)
+			person: summaryMap.get(rel.childId) ?? fallbackSummary(rel.childId, activeFamilyId)
 		}));
 
 		const partnerships: ProjectedPersonPartnership[] = partnershipsRes.map((rel) => {
 			const otherId = rel.personAId === personId ? rel.personBId : rel.personAId;
 			return {
 				relationshipId: rel.id,
-				person: summaryMap.get(otherId) ?? fallbackSummary(otherId),
+				person: summaryMap.get(otherId) ?? fallbackSummary(otherId, activeFamilyId),
 				status: rel.status,
 				startDate: typeof rel.startDate === 'string' ? rel.startDate : '',
 				endDate: typeof rel.endDate === 'string' ? rel.endDate : ''
 			};
 		});
 
+		const suggestions =
+			canEditRelationships && activeFamilyId !== null
+				? await loadRelationshipSuggestions(
+						token,
+						projectPersonSummary(personRes, activeFamilyId),
+						parentsRes,
+						childrenRes,
+						partnershipsRes,
+						summaryMap,
+						activeFamilyId
+					).catch(() => [])
+				: [];
+
 		return {
 			person: projectPersonDetail(personRes),
 			parents,
 			children,
 			partnerships,
+			siblings,
+			suggestions,
 			canEdit,
 			canUploadPhoto,
+			canEditRelationships,
 			activeFamilyId: locals.user.activeFamilyId
 		};
 	} catch (err) {

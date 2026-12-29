@@ -28,6 +28,7 @@
 
 	const UUID_SEGMENT_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 	const NUMERIC_ID_PATTERN = /^\d+$/;
+	const OPAQUE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
 
 	const SEGMENT_LABEL_KEYS: Record<string, TranslationKey> = {
 		settings: 'sidebar.settings',
@@ -49,7 +50,11 @@
 		if (key) {
 			return i18n.t(key);
 		}
-		if (UUID_SEGMENT_PATTERN.test(segment) || NUMERIC_ID_PATTERN.test(segment)) {
+		if (
+			UUID_SEGMENT_PATTERN.test(segment) ||
+			NUMERIC_ID_PATTERN.test(segment) ||
+			OPAQUE_TOKEN_PATTERN.test(segment)
+		) {
 			return i18n.t('breadcrumb.details');
 		}
 		return segment

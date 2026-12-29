@@ -2,6 +2,8 @@ import type { PartnershipStatus, PersonSex, PiiVisibility } from './api.js';
 
 export interface ProjectedPersonSummary {
 	id: number;
+	/** Opaque server-issued token used in `/people/[id]` URLs. */
+	urlId?: string;
 	fullName: string;
 	dateOfBirth: string | null;
 	sex: PersonSex | null;
@@ -24,6 +26,12 @@ export interface ProjectedPersonDetail {
 export interface ProjectedPersonParentChild {
 	relationshipId: number;
 	person: ProjectedPersonSummary;
+}
+
+export interface ProjectedPersonSibling {
+	person: ProjectedPersonSummary;
+	sharedParentIds: number[];
+	isHalfSibling: boolean;
 }
 
 export interface ProjectedPersonPartnership {
@@ -51,6 +59,31 @@ export interface ProjectedPartnership {
 	status: PartnershipStatus;
 	startDate: string | null;
 	endDate: string | null;
+}
+
+export type RelationshipSuggestionKind = 'ADD_PARENT' | 'ADD_CHILD' | 'ADD_PARTNERSHIP';
+
+export type RelationshipSuggestionScope = 'DIRECT' | 'INDIRECT';
+
+export type RelationshipSuggestionReasonKind =
+	| 'CO_PARENT'
+	| 'PARENT_PARTNER'
+	| 'PARTNER_CHILD'
+	| 'PARENTS_UNLINKED'
+	| 'CHILD_MISSING_PARTNER_PARENT';
+
+export interface RelationshipSuggestion {
+	id: string;
+	kind: RelationshipSuggestionKind;
+	scope: RelationshipSuggestionScope;
+	/** For ADD_PARENT/ADD_CHILD: the parent. For ADD_PARTNERSHIP: person A. */
+	sourcePerson: ProjectedPersonSummary;
+	/** For ADD_PARENT/ADD_CHILD: the child. For ADD_PARTNERSHIP: person B. */
+	targetPerson: ProjectedPersonSummary;
+	suggestedStatus?: PartnershipStatus;
+	reasonKind: RelationshipSuggestionReasonKind;
+	reasonContextNames: string[];
+	reasonPartnerStatus?: PartnershipStatus;
 }
 
 export type BffErrorCode =

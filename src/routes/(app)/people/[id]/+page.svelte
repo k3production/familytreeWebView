@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { untrack } from 'svelte';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import type { TranslationKey } from '#lib/i18n/messages.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { PageProps } from './$types';
 	import PersonDetailView from './_components/PersonDetailView.svelte';
@@ -10,20 +12,52 @@
 
 	const i18n = getI18nContext();
 
+	let postRefreshSuccessPersonId = $state<number | null>(null);
+	let postRefreshSuggestionBanner = $state<{
+		personId: number;
+		key: TranslationKey;
+	} | null>(null);
+
 	const pageState = $derived(
 		new PersonDetailState({
 			person: data.person,
 			parents: data.parents,
 			children: data.children,
 			partnerships: data.partnerships,
+			siblings: data.siblings,
+			suggestions: data.suggestions,
 			canEdit: () => data.canEdit,
 			canUploadPhoto: () => data.canUploadPhoto,
+			canEditRelationships: () => data.canEditRelationships,
 			hasActiveFamily: () => data.activeFamilyId !== null,
+			initialBannerSuccess: untrack(() => postRefreshSuccessPersonId === data.person.id),
+			initialSuggestionBannerKey: untrack(() =>
+				postRefreshSuggestionBanner?.personId === data.person.id
+					? postRefreshSuggestionBanner.key
+					: null
+			),
 			onUnauthorized: () => {
 				void goto(resolve('/login'));
 			},
-			onOpenRelatedPerson: (relatedId: number) => {
-				void goto(resolve('/(app)/people/[id]', { id: String(relatedId) }));
+			onOpenRelatedPerson: (relatedUrlId: string) => {
+				postRefreshSuccessPersonId = null;
+				postRefreshSuggestionBanner = null;
+				void goto(resolve('/(app)/people/[id]', { id: relatedUrlId }));
+			},
+			onParentsChanged: async (source) => {
+				if (source === 'save') {
+					postRefreshSuccessPersonId = data.person.id;
+					postRefreshSuggestionBanner = null;
+				} else {
+					postRefreshSuccessPersonId = null;
+					postRefreshSuggestionBanner = {
+						personId: data.person.id,
+						key: 'people.detail.suggestions.appliedSuccess'
+					};
+				}
+				await invalidateAll();
+				postRefreshSuccessPersonId = null;
+				postRefreshSuggestionBanner = null;
 			}
 		})
 	);
@@ -33,4 +67,6 @@
 	<title>{i18n.t('people.detail.heading')} - {i18n.t('app.title')}</title>
 </svelte:head>
 
-<PersonDetailView state={pageState} />
+{#key data.person.id}
+	<PersonDetailView state={pageState} />
+{/key}

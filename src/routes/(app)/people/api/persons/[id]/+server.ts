@@ -43,7 +43,7 @@ export const GET: RequestHandler = async ({ params, request, url, locals, cookie
 
 	try {
 		const person = await getPersonById(auth.token, personId);
-		return json(projectPersonSummary(person));
+		return json(projectPersonSummary(person, auth.user.activeFamilyId));
 	} catch (err) {
 		return mapApiErrorToBffResponse(err, auth.token, cookies);
 	}
@@ -133,7 +133,7 @@ export const PUT: RequestHandler = async ({ params, request, url, locals, cookie
 
 	try {
 		const updated = await updatePerson(auth.token, personId, payload);
-		return json(projectPersonSummary(updated));
+		return json(projectPersonSummary(updated, auth.user.activeFamilyId));
 	} catch (err) {
 		return mapApiErrorToBffResponse(err, auth.token, cookies);
 	}

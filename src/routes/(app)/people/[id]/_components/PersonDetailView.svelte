@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import Alert from '#lib/components/ui/Alert.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
@@ -11,6 +12,7 @@
 	import type { RelationshipRole } from '../../add/add-member-state.svelte.js';
 	import { formatPersonDisambiguation } from '../../add/validation.js';
 	import type { PersonDetailState } from '../person-detail-state.svelte.js';
+	import RelationshipSuggestionsPanel from './RelationshipSuggestionsPanel.svelte';
 
 	interface Props {
 		state: PersonDetailState;
@@ -110,25 +112,98 @@
 		}, debounceMs);
 	}
 
+	function clearRowSearchState(rowId: string): void {
+		if (searchTimers[rowId]) {
+			clearTimeout(searchTimers[rowId]);
+			delete searchTimers[rowId];
+		}
+		searchSeqs[rowId] = (searchSeqs[rowId] ?? 0) + 1;
+
+		const nextQueries = { ...searchQueries };
+		delete nextQueries[rowId];
+		searchQueries = nextQueries;
+
+		const nextResults = { ...searchResults };
+		delete nextResults[rowId];
+		searchResults = nextResults;
+
+		const nextSearching = { ...searchingRows };
+		delete nextSearching[rowId];
+		searchingRows = nextSearching;
+
+		const nextDone = { ...searchDoneRows };
+		delete nextDone[rowId];
+		searchDoneRows = nextDone;
+	}
+
+	function clearAllSearchState(): void {
+		for (const timer of Object.values(searchTimers)) {
+			clearTimeout(timer);
+		}
+		searchTimers = {};
+		searchSeqs = {};
+		searchQueries = {};
+		searchResults = {};
+		searchingRows = {};
+		searchDoneRows = {};
+	}
+
+	onDestroy(() => {
+		for (const timer of Object.values(searchTimers)) {
+			clearTimeout(timer);
+		}
+		searchTimers = {};
+	});
+
 	function pickRowPerson(
 		role: RelationshipRole,
 		rowId: string,
 		person: ProjectedPersonSummary
 	): void {
 		pageState.selectPersonForRow(role, rowId, person);
-		searchQueries = { ...searchQueries, [rowId]: '' };
-		searchResults = { ...searchResults, [rowId]: [] };
-		searchDoneRows = { ...searchDoneRows, [rowId]: false };
+		clearRowSearchState(rowId);
+	}
+
+	function handleClearRowSelection(role: RelationshipRole, rowId: string): void {
+		pageState.selectPersonForRow(role, rowId, null);
+		clearRowSearchState(rowId);
+	}
+
+	function handleRemoveRow(role: RelationshipRole, rowId: string): void {
+		pageState.removeRow(role, rowId);
+		clearRowSearchState(rowId);
+	}
+
+	function handleToggleEditMode(): void {
+		const wasEditing = pageState.editMode;
+		pageState.toggleEditMode();
+		if (wasEditing && !pageState.editMode) {
+			clearAllSearchState();
+		}
+	}
+
+	function handleCancelEdit(): void {
+		pageState.cancelEdit();
+		if (!pageState.editMode) {
+			clearAllSearchState();
+		}
 	}
 
 	async function handleSubmit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
-		await pageState.save();
+		const saved = await pageState.save();
+		if (saved) {
+			clearAllSearchState();
+		}
 	}
 
 	async function handleQuickAddSubmit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
-		await pageState.submitQuickAdd();
+		const targetRowId = pageState.quickAddTarget?.rowId ?? null;
+		const created = await pageState.submitQuickAdd();
+		if (created && targetRowId) {
+			clearRowSearchState(targetRowId);
+		}
 	}
 </script>
 
@@ -148,7 +223,7 @@
 					{#if !pageState.editMode}
 						<button
 							type="button"
-							onclick={() => pageState.openRelatedPerson(selectedPerson.id)}
+							onclick={() => pageState.openRelatedPerson(selectedPerson)}
 							class="cursor-pointer text-left text-base font-bold text-brand-primary underline underline-offset-4 hover:text-brand-primary-hover focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
 						>
 							{selectedPerson.fullName}
@@ -176,7 +251,7 @@
 				<Button
 					variant="ghost"
 					size="icon"
-					onclick={() => pageState.selectPersonForRow(role, rowId, null)}
+					onclick={() => handleClearRowSelection(role, rowId)}
 					aria-label={i18n.t('people.add.rel.clearSelection')}
 					title={i18n.t('people.add.rel.clearSelection')}
 				>
@@ -286,7 +361,7 @@
 			<div class="flex shrink-0 items-center justify-end">
 				<Button
 					variant={pageState.editMode ? 'secondary' : 'primary'}
-					onclick={pageState.toggleEditMode}
+					onclick={handleToggleEditMode}
 					disabled={pageState.saving || !pageState.hasActiveFamily}
 					aria-pressed={pageState.editMode}
 					title={pageState.editMode
@@ -328,6 +403,19 @@
 			<p>{bannerErrorText}</p>
 		</Alert>
 	{/if}
+
+	{#if pageState.suggestionBannerKey}
+		<Alert
+			variant="success"
+			dismissible
+			dismissLabel={i18n.t('sidebar.close')}
+			ondismiss={pageState.dismissSuggestionBanner}
+		>
+			<p>{i18n.t(pageState.suggestionBannerKey)}</p>
+		</Alert>
+	{/if}
+
+	<RelationshipSuggestionsPanel state={pageState} />
 
 	<form onsubmit={handleSubmit} class="flex flex-col gap-6" novalidate>
 		<!-- Top Section: Person Form (Left) + Photo (Right) -->
@@ -587,12 +675,100 @@
 										variant="danger-outline"
 										size="icon"
 										disabled={fieldsDisabled}
-										onclick={() => pageState.removeRow('parent', row.rowId)}
+										onclick={() => handleRemoveRow('parent', row.rowId)}
 										aria-label={i18n.t('people.add.rel.removeRow')}
 										title={i18n.t('people.add.rel.removeRow')}
 									>
 										<i class="bi bi-trash text-base leading-none" aria-hidden="true"></i>
 									</Button>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</section>
+
+			<!-- Siblings (Read-only, derived from shared parents) -->
+			<section aria-labelledby="detail-siblings-heading" class="flex flex-col gap-3">
+				<div class="flex flex-wrap items-center gap-2">
+					<h3 id="detail-siblings-heading" class="text-lg font-bold text-brand-ink">
+						{i18n.t('people.detail.siblings.title')}
+					</h3>
+					<span
+						class="rounded-md border border-brand-border bg-brand-surface px-2.5 py-0.5 text-sm font-semibold text-brand-muted"
+					>
+						{i18n.t('people.detail.siblings.readOnlyBadge')}
+					</span>
+				</div>
+
+				<div
+					class="flex items-start gap-2.5 rounded-xl border-2 border-brand-border bg-brand-surface p-3.5 text-base leading-relaxed text-brand-muted"
+				>
+					<i
+						class="bi bi-info-circle-fill mt-0.5 shrink-0 text-lg leading-none text-brand-primary"
+						aria-hidden="true"
+					></i>
+					<p>{i18n.t('people.detail.siblings.derivedNotice')}</p>
+				</div>
+
+				{#if pageState.editMode}
+					<div
+						role="status"
+						class={cn(
+							'flex items-start gap-2.5 rounded-xl border-2 bg-brand-surface p-3.5 text-base leading-relaxed font-medium text-brand-ink',
+							pageState.isParentsDirty ? 'border-brand-primary' : 'border-brand-border'
+						)}
+					>
+						<i
+							class="bi bi-exclamation-triangle-fill mt-0.5 shrink-0 text-lg leading-none text-brand-primary"
+							aria-hidden="true"
+						></i>
+						<p>{i18n.t('people.detail.siblings.editPendingNotice')}</p>
+					</div>
+				{/if}
+
+				{#if pageState.siblings.length === 0}
+					<p class="text-base text-brand-muted">
+						{pageState.parentRows.length === 0
+							? i18n.t('people.detail.siblings.emptyNoParents')
+							: i18n.t('people.detail.siblings.emptyNone')}
+					</p>
+				{:else}
+					<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
+						{#each pageState.siblings as sibling (sibling.person.id)}
+							{@const details = formatPersonDisambiguation(sibling.person)}
+							<div
+								class="flex min-h-12 flex-col justify-center gap-1 border-b border-brand-border px-4 py-3 last:border-b-0 odd:bg-brand-card even:bg-brand-surface"
+							>
+								<div class="flex flex-wrap items-center gap-2">
+									{#if !pageState.editMode}
+										<button
+											type="button"
+											onclick={() => pageState.openRelatedPerson(sibling.person)}
+											class="min-h-12 cursor-pointer text-left text-base font-bold text-brand-primary underline underline-offset-4 hover:text-brand-primary-hover focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
+										>
+											{sibling.person.fullName}
+										</button>
+									{:else}
+										<span class="text-base font-semibold text-brand-ink">
+											{sibling.person.fullName}
+										</span>
+									{/if}
+									<span
+										class="rounded-md border border-brand-border bg-brand-card px-2 py-0.5 text-sm text-brand-muted"
+									>
+										#{sibling.person.id}
+									</span>
+									{#if sibling.isHalfSibling}
+										<span
+											class="rounded-md border border-brand-primary/40 bg-brand-card px-2 py-0.5 text-sm font-semibold text-brand-primary"
+										>
+											{i18n.t('people.detail.siblings.halfSiblingBadge')}
+										</span>
+									{/if}
+								</div>
+								{#if details}
+									<p class="text-base text-brand-muted">{details}</p>
 								{/if}
 							</div>
 						{/each}
@@ -644,7 +820,7 @@
 										variant="danger-outline"
 										size="icon"
 										disabled={fieldsDisabled}
-										onclick={() => pageState.removeRow('child', row.rowId)}
+										onclick={() => handleRemoveRow('child', row.rowId)}
 										aria-label={i18n.t('people.add.rel.removeRow')}
 										title={i18n.t('people.add.rel.removeRow')}
 									>
@@ -697,7 +873,7 @@
 											variant="danger-outline"
 											size="icon"
 											disabled={fieldsDisabled}
-											onclick={() => pageState.removeRow('partnership', row.rowId)}
+											onclick={() => handleRemoveRow('partnership', row.rowId)}
 											aria-label={i18n.t('people.add.rel.removeRow')}
 											title={i18n.t('people.add.rel.removeRow')}
 										>
@@ -770,7 +946,7 @@
 				<Button
 					variant="secondary"
 					size="lg"
-					onclick={pageState.cancelEdit}
+					onclick={handleCancelEdit}
 					disabled={pageState.saving}
 					class="min-w-36"
 				>

@@ -10,7 +10,7 @@ export interface SearchPersonStateOptions {
 	hasActiveFamily?: boolean | (() => boolean);
 	canAddPerson?: boolean | (() => boolean);
 	onUnauthorized?: () => void;
-	onOpenPerson?: (personId: number) => void;
+	onOpenPerson?: (personUrlId: string) => void;
 	onAddPerson?: () => void;
 }
 
@@ -19,7 +19,7 @@ export class SearchPersonState {
 	private readonly hasActiveFamilyGetter: () => boolean;
 	private readonly canAddPersonGetter: () => boolean;
 	private readonly onUnauthorized: () => void;
-	private readonly onOpenPerson: (personId: number) => void;
+	private readonly onOpenPerson: (personUrlId: string) => void;
 	private readonly onAddPerson: () => void;
 
 	query = $state('');
@@ -71,8 +71,8 @@ export class SearchPersonState {
 		this.errorMessage = null;
 	};
 
-	openPerson = (personId: number): void => {
-		this.onOpenPerson(personId);
+	openPerson = (person: ProjectedPersonSummary): void => {
+		this.onOpenPerson(person.urlId ?? String(person.id));
 	};
 
 	goToAddPerson = (): void => {
