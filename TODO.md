@@ -18,3 +18,5 @@
   - Use the `__Host-` cookie prefix in production (`!dev`) and consider `sameSite: 'strict'`.
   - Send `Clear-Site-Data: "cookies", "cache", "storage"` on `POST /logout` in production HTTPS.
   - Ensure `static/robots.txt` (`Disallow: /`) is present.
+- [ ] **Enforce hard generation depth limit on backend `/persons/{id}/tree`**
+  - Currently the SvelteKit BFF clamps `upDepth` and `downDepth` to `MAX_TREE_DEPTH = 20` in `src/lib/server/tree-projection.ts`. Add an equivalent hard cap on the Spring Boot `/persons/{id}/tree` endpoint as defense-in-depth.

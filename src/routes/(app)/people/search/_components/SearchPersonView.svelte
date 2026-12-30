@@ -127,12 +127,12 @@
 				{#each pageState.results as person (person.id)}
 					{@const details = formatPersonDisambiguation(person)}
 					<li
-						class="border-b border-brand-border last:border-b-0 odd:bg-brand-card even:bg-brand-surface"
+						class="flex items-center gap-2 border-b border-brand-border pr-3 last:border-b-0 odd:bg-brand-card even:bg-brand-surface sm:pr-4"
 					>
 						<button
 							type="button"
 							onclick={() => pageState.openPerson(person)}
-							class="flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-brand-primary/10 focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
+							class="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-brand-primary/10 focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
 						>
 							<div class="min-w-0 flex-1">
 								<div class="flex flex-wrap items-center gap-2">
@@ -155,6 +155,17 @@
 								<i class="bi bi-chevron-right text-lg leading-none" aria-hidden="true"></i>
 							</span>
 						</button>
+
+						<Button
+							variant="secondary"
+							title={i18n.t('people.search.viewTree')}
+							aria-label={`${i18n.t('people.search.viewTree')}: ${person.fullName}`}
+							onclick={() => pageState.openTree(person)}
+							class="min-h-12 min-w-12 shrink-0"
+						>
+							<i class="bi bi-diagram-3 text-lg leading-none" aria-hidden="true"></i>
+							<span class="sr-only sm:not-sr-only">{i18n.t('people.search.viewTree')}</span>
+						</Button>
 					</li>
 				{/each}
 			</ul>

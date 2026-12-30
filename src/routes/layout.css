@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'bootstrap-icons/font/bootstrap-icons.css' layer(base);
+@import 'family-chart/styles/family-chart.css' layer(base);
 
 @theme {
 	--color-brand-primary: #14532d;
@@ -13,6 +14,29 @@
 	--color-brand-error-bg: #fef2f2;
 	--color-brand-error-border: #b91c1c;
 	--color-brand-error-ink: #991b1b;
+
+	/* Okabe-Ito-based color-blind-safe generation palette (paired with non-color patterns) */
+	--color-gen-0: #0072b2;
+	--color-gen-1: #e69f00;
+	--color-gen-2: #009e73;
+	--color-gen-3: #cc79a7;
+	--color-gen-4: #d55e00;
+	--color-gen-5: #56b4e9;
+	--color-gen-6: #332288;
+
+	/* Subtle background zone tints separating Ancestors / Selected & Partner(s) / Descendants */
+	--color-tree-zone-ancestors: #eef4fb;
+	--color-tree-zone-current: #ecf7f0;
+	--color-tree-zone-descendants: #f6f7f9;
+	--color-tree-zone-divider: #94a3b8;
+
+	/* Gender colors (paired with square/rounded shapes + male/female icons for color-blind safety) */
+	--color-sex-male-bg: #eff6ff;
+	--color-sex-male-border: #2563eb;
+	--color-sex-male-avatar: #dbeafe;
+	--color-sex-female-bg: #fdf2f8;
+	--color-sex-female-border: #db2777;
+	--color-sex-female-avatar: #fce7f3;
 }
 
 html[data-text-size='large'] {
@@ -21,4 +45,52 @@ html[data-text-size='large'] {
 
 html[data-text-size='xlarge'] {
 	font-size: 125%;
+}
+
+/* Color-blind-safe non-color band patterns for family tree generations */
+.tree-gen-pattern-0 {
+	background-image: none;
+}
+
+.tree-gen-pattern-1 {
+	background-image: repeating-linear-gradient(
+		45deg,
+		rgba(255, 255, 255, 0.55) 0 4px,
+		transparent 4px 8px
+	);
+}
+
+.tree-gen-pattern-2 {
+	background-image: radial-gradient(rgba(255, 255, 255, 0.78) 2px, transparent 2px);
+	background-size: 8px 8px;
+}
+
+.tree-gen-pattern-3 {
+	background-image: repeating-linear-gradient(
+		90deg,
+		rgba(255, 255, 255, 0.6) 0 5px,
+		transparent 5px 10px
+	);
+}
+
+.tree-gen-pattern-4 {
+	background-image: repeating-linear-gradient(
+		-45deg,
+		rgba(255, 255, 255, 0.55) 0 3px,
+		transparent 3px 7px
+	);
+}
+
+.tree-gen-pattern-5 {
+	background-image: linear-gradient(
+		to bottom,
+		rgba(255, 255, 255, 0.65) 0 4px,
+		transparent 4px 10px
+	);
+}
+
+.tree-gen-pattern-6 {
+	background-image:
+		repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.45) 0 2px, transparent 2px 6px),
+		repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.45) 0 2px, transparent 2px 6px);
 }

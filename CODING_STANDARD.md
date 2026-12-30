@@ -30,6 +30,12 @@ This document defines the architectural, coding, routing, decomposition, and sta
 - **Never store mutable `$state` in module-level variables** (`.svelte.ts` files). On the Node/SSR server, module state persists across requests and causes cross-user data leaks.
 - **Use Svelte Context:** Instantiate reactive state classes inside a root component and share them down the tree via `setContext` / `getContext` (or `createContext`).
 
+### Local Component State Isolation & Cleanup
+
+- **Key stateful views on dynamic routes:** SvelteKit reuses `+page.svelte` and its child components when navigating between sibling dynamic route params (e.g., `/people/[id]` → `/people/[otherId]`). Wrap stateful detail views in `{#key data.<entity>.id}` (or isolate per-row state in dedicated child components) so component-local `$state` and timers never leak across records.
+- **Avoid stale prop-initialized `$state`:** Do not capture a prop once via `let mode = $state(computeFrom(prop))` if the prop can be externally reset (e.g., cancelling edits or resetting a form). Compute it with `$derived` / `$derived.by()` so the UI stays in sync without using `$effect`.
+- **Clean up keyed local state and timers on every exit path:** Whenever a component holds local maps keyed by row ID (e.g., search queries, dropdown results) or debounce timers (`setTimeout`), scope generated row IDs to the owning entity ID and clear entries, invalidate in-flight request sequences, and cancel timers on pick, quick-add, clear, row removal, cancel/save, and unmount (`onDestroy`).
+
 ---
 
 ## 2. Stateless Spring Boot API Integration (BFF Pattern)

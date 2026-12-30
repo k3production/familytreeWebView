@@ -57,10 +57,12 @@ describe('SearchPersonView component flows', () => {
 			.mockResolvedValue(foundById);
 		const searchPersons = vi.fn<PeopleBffClient['searchPersons']>().mockResolvedValue([]);
 		const onOpenPerson = vi.fn();
+		const onOpenTree = vi.fn();
 
 		const state = new SearchPersonState({
 			api: createMockApi({ getPersonById, searchPersons }),
-			onOpenPerson
+			onOpenPerson,
+			onOpenTree
 		});
 		render(SearchPersonTestHost, { state });
 
@@ -76,6 +78,9 @@ describe('SearchPersonView component flows', () => {
 
 		await fireEvent.click(result);
 		expect(onOpenPerson).toHaveBeenCalledWith('opaque-token-for-42');
+
+		await fireEvent.click(screen.getByRole('button', { name: /View tree: Budi Santoso/i }));
+		expect(onOpenTree).toHaveBeenCalledWith('opaque-token-for-42');
 	});
 
 	it('falls back from ID -> fullName -> alias in exact order', async () => {

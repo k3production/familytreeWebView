@@ -11,6 +11,7 @@ export interface SearchPersonStateOptions {
 	canAddPerson?: boolean | (() => boolean);
 	onUnauthorized?: () => void;
 	onOpenPerson?: (personUrlId: string) => void;
+	onOpenTree?: (personUrlId: string) => void;
 	onAddPerson?: () => void;
 }
 
@@ -20,6 +21,7 @@ export class SearchPersonState {
 	private readonly canAddPersonGetter: () => boolean;
 	private readonly onUnauthorized: () => void;
 	private readonly onOpenPerson: (personUrlId: string) => void;
+	private readonly onOpenTree: (personUrlId: string) => void;
 	private readonly onAddPerson: () => void;
 
 	query = $state('');
@@ -40,6 +42,7 @@ export class SearchPersonState {
 		this.canAddPersonGetter = typeof canAddOpt === 'function' ? canAddOpt : () => canAddOpt;
 		this.onUnauthorized = options.onUnauthorized ?? (() => {});
 		this.onOpenPerson = options.onOpenPerson ?? (() => {});
+		this.onOpenTree = options.onOpenTree ?? (() => {});
 		this.onAddPerson = options.onAddPerson ?? (() => {});
 	}
 
@@ -73,6 +76,10 @@ export class SearchPersonState {
 
 	openPerson = (person: ProjectedPersonSummary): void => {
 		this.onOpenPerson(person.urlId ?? String(person.id));
+	};
+
+	openTree = (person: ProjectedPersonSummary): void => {
+		this.onOpenTree(person.urlId ?? String(person.id));
 	};
 
 	goToAddPerson = (): void => {

@@ -214,3 +214,38 @@ export interface PartnershipResponse {
 	startDate?: string | null;
 	endDate?: string | null;
 }
+
+export interface PersonTreeNodeDto {
+	id: number;
+	fullName: string;
+	dateOfBirth?: string | null;
+	dateOfDeath?: string | null;
+	placeOfBirth?: string | null;
+	sex?: PersonSex | null;
+	alias?: string | null;
+	generationOffset: number;
+}
+
+export interface ParentChildEdgeDto {
+	relationshipId: number;
+	parentId: number;
+	childId: number;
+}
+
+export interface PartnershipEdgeDto {
+	relationshipId: number;
+	personAId: number;
+	personBId: number;
+	status: PartnershipStatus;
+	startDate?: string | null;
+	endDate?: string | null;
+}
+
+export interface FamilyTreeResponse {
+	rootPersonId: number;
+	upDepth: number;
+	downDepth: number;
+	nodes: PersonTreeNodeDto[];
+	parentChildEdges: ParentChildEdgeDto[];
+	partnershipEdges: PartnershipEdgeDto[];
+}

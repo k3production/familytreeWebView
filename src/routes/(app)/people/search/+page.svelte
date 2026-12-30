@@ -19,6 +19,9 @@
 		onOpenPerson: (personUrlId: string) => {
 			void goto(resolve('/(app)/people/[id]', { id: personUrlId }));
 		},
+		onOpenTree: (personUrlId: string) => {
+			void goto(resolve('/(app)/tree/[id]', { id: personUrlId }));
+		},
 		onAddPerson: () => {
 			void goto(resolve('/(app)/people/add'));
 		}

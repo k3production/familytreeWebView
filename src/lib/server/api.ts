@@ -8,6 +8,7 @@ import type {
 	CreatePartnershipRequest,
 	CreatePersonRequest,
 	FamilyResponse,
+	FamilyTreeResponse,
 	ImportResultResponse,
 	LoginRequest,
 	ParentChildResponse,
@@ -433,6 +434,26 @@ export async function updatePartnership(
 export async function deletePartnership(token: string, id: number): Promise<void> {
 	await apiRequest<void>(`/relationships/partnerships/${id}`, {
 		method: 'DELETE',
+		token
+	});
+}
+
+export async function getFamilyTree(
+	token: string,
+	personId: number,
+	options: { upDepth?: number; downDepth?: number } = {}
+): Promise<FamilyTreeResponse> {
+	const params = new URLSearchParams();
+	if (options.upDepth !== undefined) {
+		params.set('upDepth', String(options.upDepth));
+	}
+	if (options.downDepth !== undefined) {
+		params.set('downDepth', String(options.downDepth));
+	}
+	const query = params.toString();
+
+	return apiRequest<FamilyTreeResponse>(`/persons/${personId}/tree${query ? `?${query}` : ''}`, {
+		method: 'GET',
 		token
 	});
 }

@@ -17,9 +17,10 @@
 	interface Props {
 		state: PersonDetailState;
 		debounceMs?: number;
+		onOpenTree?: () => void;
 	}
 
-	let { state: pageState, debounceMs = 250 }: Props = $props();
+	let { state: pageState, debounceMs = 250, onOpenTree }: Props = $props();
 
 	const i18n = getI18nContext();
 	let fileInputEl = $state<HTMLInputElement | null>(null);
@@ -357,8 +358,15 @@
 			</p>
 		</div>
 
-		{#if pageState.canEdit}
-			<div class="flex shrink-0 items-center justify-end">
+		<div class="flex shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-3">
+			{#if onOpenTree && pageState.hasActiveFamily}
+				<Button variant="secondary" onclick={onOpenTree} title={i18n.t('people.detail.viewTree')}>
+					<i class="bi bi-diagram-3 text-lg leading-none" aria-hidden="true"></i>
+					<span>{i18n.t('people.detail.viewTree')}</span>
+				</Button>
+			{/if}
+
+			{#if pageState.canEdit}
 				<Button
 					variant={pageState.editMode ? 'secondary' : 'primary'}
 					onclick={handleToggleEditMode}
@@ -378,8 +386,8 @@
 							: i18n.t('people.detail.action.edit')}
 					</span>
 				</Button>
-			</div>
-		{/if}
+			{/if}
+		</div>
 	</header>
 
 	{#if pageState.bannerSuccess}

@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import type { TranslationKey } from '#lib/i18n/messages.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { PageProps } from './$types';
@@ -61,6 +62,10 @@
 			}
 		})
 	);
+	function handleOpenTree(): void {
+		if (!page.params.id) return;
+		void goto(resolve('/(app)/tree/[id]', { id: page.params.id }));
+	}
 </script>
 
 <svelte:head>
@@ -68,5 +73,5 @@
 </svelte:head>
 
 {#key data.person.id}
-	<PersonDetailView state={pageState} />
+	<PersonDetailView state={pageState} onOpenTree={handleOpenTree} />
 {/key}
