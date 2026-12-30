@@ -7,6 +7,7 @@ import {
 	extractYear,
 	MAX_TREE_DEPTH,
 	MIN_TREE_DEPTH,
+	parseBirthDate,
 	parseTreeDepthParam,
 	projectFamilyTree
 } from '../tree-projection.js';
@@ -37,6 +38,17 @@ describe('extractYear', () => {
 		expect(extractYear('abt 1920')).toBe('1920');
 		expect(extractYear(null)).toBeNull();
 		expect(extractYear('')).toBeNull();
+	});
+});
+
+describe('parseBirthDate', () => {
+	it('parses full, partial, and flexible birth dates and returns null when absent', () => {
+		expect(parseBirthDate('1978-03-15')).toEqual({ year: 1978, month: 3, day: 15 });
+		expect(parseBirthDate('1978-03')).toEqual({ year: 1978, month: 3, day: null });
+		expect(parseBirthDate('1978')).toEqual({ year: 1978, month: null, day: null });
+		expect(parseBirthDate('abt 1920')).toEqual({ year: 1920, month: null, day: null });
+		expect(parseBirthDate(null)).toBeNull();
+		expect(parseBirthDate('   ')).toBeNull();
 	});
 });
 
@@ -128,5 +140,102 @@ describe('projectFamilyTree', () => {
 
 		expect(projected.partnershipEdges).toHaveLength(1);
 		expect(projected.partnershipEdges[0].status).toBe('EX_SPOUSE');
+	});
+
+	it('assigns birthOrder oldest-first for full/partial dates and orders undated nodes by numeric ID last', () => {
+		const raw: FamilyTreeResponse = {
+			rootPersonId: 1,
+			upDepth: 5,
+			downDepth: 5,
+			nodes: [
+				{
+					id: 30,
+					fullName: 'Undated High ID',
+					dateOfBirth: null,
+					dateOfDeath: null,
+					placeOfBirth: null,
+					sex: 'M',
+					alias: null,
+					generationOffset: 1
+				},
+				{
+					id: 10,
+					fullName: 'Year Only 1980',
+					dateOfBirth: '1980',
+					dateOfDeath: null,
+					placeOfBirth: null,
+					sex: 'F',
+					alias: null,
+					generationOffset: 1
+				},
+				{
+					id: 12,
+					fullName: 'Undated Low ID',
+					dateOfBirth: null,
+					dateOfDeath: null,
+					placeOfBirth: null,
+					sex: 'M',
+					alias: null,
+					generationOffset: 1
+				},
+				{
+					id: 25,
+					fullName: 'Born March 1980',
+					dateOfBirth: '1980-03-15',
+					dateOfDeath: null,
+					placeOfBirth: null,
+					sex: 'F',
+					alias: null,
+					generationOffset: 1
+				},
+				{
+					id: 20,
+					fullName: 'Born Jan 1980',
+					dateOfBirth: '1980-01-02',
+					dateOfDeath: null,
+					placeOfBirth: null,
+					sex: 'M',
+					alias: null,
+					generationOffset: 1
+				},
+				{
+					id: 15,
+					fullName: 'Born 1975',
+					dateOfBirth: '1975',
+					dateOfDeath: null,
+					placeOfBirth: null,
+					sex: 'M',
+					alias: null,
+					generationOffset: 1
+				},
+				{
+					id: 1,
+					fullName: 'Parent',
+					dateOfBirth: '1950-05-01',
+					dateOfDeath: null,
+					placeOfBirth: null,
+					sex: 'M',
+					alias: null,
+					generationOffset: 0
+				}
+			],
+			parentChildEdges: [],
+			partnershipEdges: []
+		};
+
+		const projected = projectFamilyTree(raw, 42, { upDepth: 5, downDepth: 5 });
+		const orderedNames = [...projected.nodes]
+			.sort((a, b) => a.birthOrder - b.birthOrder)
+			.map((n) => n.fullName);
+
+		expect(orderedNames).toEqual([
+			'Parent',
+			'Born 1975',
+			'Born Jan 1980',
+			'Born March 1980',
+			'Year Only 1980',
+			'Undated Low ID',
+			'Undated High ID'
+		]);
 	});
 });

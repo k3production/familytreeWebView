@@ -13,6 +13,11 @@ export interface ProjectedTreeNode {
 	isDeceased: boolean;
 	/** Relative to the centered root person (0 = root, -1 = parents, +1 = children). */
 	generationOffset: number;
+	/**
+	 * Opaque server-computed ordering rank for sibling placement:
+	 * dated people oldest-first (full or partial dates), then undated people by numeric ID.
+	 */
+	birthOrder: number;
 }
 
 export interface ProjectedTreeParentChildEdge {

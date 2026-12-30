@@ -5,7 +5,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { ProjectedFamilyTree } from '#lib/types/tree.js';
-	import { adaptTreeToFamilyChart } from '../family-chart-adapter.js';
+	import { adaptTreeToFamilyChart, compareFamilyChartChildren } from '../family-chart-adapter.js';
 	import {
 		formatGenerationLabel,
 		generationColorVar,
@@ -227,6 +227,15 @@
 		});
 	}
 
+	$effect(() => {
+		// Re-render imperative SVG zone labels whenever the active language or focus mode changes.
+		void i18n.locale;
+		void focusPersonId;
+		if (!loading && containerEl) {
+			renderZoneBands(containerEl);
+		}
+	});
+
 	onMount(() => {
 		let cancelled = false;
 		reducedMotion =
@@ -249,6 +258,7 @@
 					.setOrientationVertical()
 					.setSingleParentEmptyCard(true, { label: '?' })
 					.setShowSiblingsOfMain(true)
+					.setSortChildrenFunction(compareFamilyChartChildren)
 					.setDuplicateBranchToggle(true)
 					.setAncestryDepth(tree.upDepth)
 					.setProgenyDepth(tree.downDepth);

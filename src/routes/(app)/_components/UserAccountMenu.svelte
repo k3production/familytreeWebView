@@ -14,6 +14,7 @@
 	const i18n = getI18nContext();
 
 	let open = $state(false);
+	let loggingOut = $state(false);
 	let containerEl: HTMLDivElement | undefined = $state();
 	let triggerEl: HTMLButtonElement | undefined = $state();
 
@@ -124,10 +125,30 @@
 			</div>
 
 			<div class="border-t-2 border-brand-border pt-3">
-				<form method="POST" action="/logout">
-					<Button type="submit" variant="danger-outline" fullWidth title={i18n.t('header.logout')}>
-						<i class="bi bi-box-arrow-right text-lg leading-none" aria-hidden="true"></i>
-						<span>{i18n.t('header.logout')}</span>
+				<form
+					method="POST"
+					action="/logout"
+					onsubmit={() => {
+						loggingOut = true;
+					}}
+				>
+					<Button
+						type="submit"
+						variant="danger-outline"
+						fullWidth
+						disabled={loggingOut}
+						title={loggingOut ? i18n.t('header.loggingOut') : i18n.t('header.logout')}
+					>
+						<i
+							class={cn(
+								'bi text-lg leading-none',
+								loggingOut
+									? 'bi-arrow-repeat inline-block animate-spin motion-reduce:animate-none'
+									: 'bi-box-arrow-right'
+							)}
+							aria-hidden="true"
+						></i>
+						<span>{loggingOut ? i18n.t('header.loggingOut') : i18n.t('header.logout')}</span>
 					</Button>
 				</form>
 			</div>

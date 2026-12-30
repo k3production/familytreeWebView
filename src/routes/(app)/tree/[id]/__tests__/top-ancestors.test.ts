@@ -11,7 +11,8 @@ function makeNode(id: string, fullName: string, sex: 'M' | 'F' | null, generatio
 		birthYear: null,
 		deathYear: null,
 		isDeceased: false,
-		generationOffset
+		generationOffset,
+		birthOrder: 0
 	};
 }
 

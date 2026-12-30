@@ -16,7 +16,68 @@ export const MIN_TREE_DEPTH = 1;
  */
 export const MAX_TREE_DEPTH = 20;
 
+const ISO_DATE_PATTERN = /^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$/;
 const YEAR_PATTERN = /\b(\d{4})\b/;
+
+export interface ParsedBirthDate {
+	year: number;
+	month: number | null;
+	day: number | null;
+}
+
+export function parseBirthDate(dateValue: string | null | undefined): ParsedBirthDate | null {
+	if (!dateValue) return null;
+	const trimmed = dateValue.trim();
+	if (!trimmed) return null;
+
+	const isoMatch = ISO_DATE_PATTERN.exec(trimmed);
+	if (isoMatch) {
+		const year = Number.parseInt(isoMatch[1], 10);
+		const month = isoMatch[2] ? Number.parseInt(isoMatch[2], 10) : null;
+		const day = isoMatch[3] ? Number.parseInt(isoMatch[3], 10) : null;
+		return {
+			year,
+			month: month !== null && month >= 1 && month <= 12 ? month : null,
+			day: day !== null && day >= 1 && day <= 31 ? day : null
+		};
+	}
+
+	const yearMatch = YEAR_PATTERN.exec(trimmed);
+	if (yearMatch) {
+		return {
+			year: Number.parseInt(yearMatch[1], 10),
+			month: null,
+			day: null
+		};
+	}
+
+	return null;
+}
+
+function compareBirthSortEntries(
+	a: { parsedDate: ParsedBirthDate | null; rawId: number },
+	b: { parsedDate: ParsedBirthDate | null; rawId: number }
+): number {
+	if (a.parsedDate && b.parsedDate) {
+		if (a.parsedDate.year !== b.parsedDate.year) {
+			return a.parsedDate.year - b.parsedDate.year;
+		}
+		const monthA = a.parsedDate.month ?? 13;
+		const monthB = b.parsedDate.month ?? 13;
+		if (monthA !== monthB) {
+			return monthA - monthB;
+		}
+		const dayA = a.parsedDate.day ?? 32;
+		const dayB = b.parsedDate.day ?? 32;
+		if (dayA !== dayB) {
+			return dayA - dayB;
+		}
+		return a.rawId - b.rawId;
+	}
+	if (a.parsedDate) return -1;
+	if (b.parsedDate) return 1;
+	return a.rawId - b.rawId;
+}
 
 export function parseTreeDepthParam(raw: string | null, defaultValue: number): number {
 	if (!raw) return defaultValue;
@@ -55,12 +116,22 @@ export function projectFamilyTree(
 	clampedDepths: { upDepth: number; downDepth: number }
 ): ProjectedFamilyTree {
 	const tokenByNumericId = new Map<number, string>();
+	const sortEntries: Array<{
+		token: string;
+		parsedDate: ParsedBirthDate | null;
+		rawId: number;
+	}> = [];
 	const nodes: ProjectedTreeNode[] = [];
 
 	for (const raw of response.nodes ?? []) {
 		if (tokenByNumericId.has(raw.id)) continue;
 		const token = encodePersonId(raw.id, familyId);
 		tokenByNumericId.set(raw.id, token);
+		sortEntries.push({
+			token,
+			parsedDate: parseBirthDate(raw.dateOfBirth),
+			rawId: raw.id
+		});
 
 		const dateOfDeath = normalizeOptionalString(raw.dateOfDeath);
 		nodes.push({
@@ -71,8 +142,18 @@ export function projectFamilyTree(
 			birthYear: extractYear(raw.dateOfBirth),
 			deathYear: extractYear(dateOfDeath),
 			isDeceased: dateOfDeath !== null,
-			generationOffset: Number.isFinite(raw.generationOffset) ? raw.generationOffset : 0
+			generationOffset: Number.isFinite(raw.generationOffset) ? raw.generationOffset : 0,
+			birthOrder: 0
 		});
+	}
+
+	sortEntries.sort(compareBirthSortEntries);
+	const birthOrderByToken = new Map<string, number>();
+	for (let index = 0; index < sortEntries.length; index++) {
+		birthOrderByToken.set(sortEntries[index].token, index);
+	}
+	for (const node of nodes) {
+		node.birthOrder = birthOrderByToken.get(node.id) ?? Number.MAX_SAFE_INTEGER;
 	}
 
 	const rootToken =

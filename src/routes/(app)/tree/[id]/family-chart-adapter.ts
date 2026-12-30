@@ -13,9 +13,22 @@ export interface AdaptedFamilyChartData {
 }
 
 /**
+ * Comparator for `family-chart`'s `setSortChildrenFunction` so siblings and children
+ * are ordered left-to-right by server-computed `birthOrder` (oldest first, undated by ID last).
+ */
+export function compareFamilyChartChildren(a: Datum, b: Datum): number {
+	const orderA =
+		typeof a.data?.birthOrder === 'number' ? a.data.birthOrder : Number.MAX_SAFE_INTEGER;
+	const orderB =
+		typeof b.data?.birthOrder === 'number' ? b.data.birthOrder : Number.MAX_SAFE_INTEGER;
+	if (orderA !== orderB) return orderA - orderB;
+	return a.id.localeCompare(b.id);
+}
+
+/**
  * Pure adapter from client-safe ProjectedFamilyTree to `family-chart` Datum[].
  * - Sorts spouses: current SPOUSE first, then startDate ascending.
- * - Sorts children: birthYear ascending (unknown last), then fullName.
+ * - Sorts children: server-computed birthOrder ascending (oldest birth date first, undated by ID last).
  * - Preserves rawSex (including null) separately so unknown-sex cards render distinctly.
  */
 export function adaptTreeToFamilyChart(tree: ProjectedFamilyTree): AdaptedFamilyChartData {
@@ -77,12 +90,10 @@ export function adaptTreeToFamilyChart(tree: ProjectedFamilyTree): AdaptedFamily
 
 	function sortChildren(ids: string[]): string[] {
 		return [...ids].sort((a, b) => {
-			const nodeA = nodeById.get(a);
-			const nodeB = nodeById.get(b);
-			const ya = nodeA?.birthYear ?? '9999';
-			const yb = nodeB?.birthYear ?? '9999';
-			if (ya !== yb) return ya.localeCompare(yb);
-			return (nodeA?.fullName ?? '').localeCompare(nodeB?.fullName ?? '');
+			const orderA = nodeById.get(a)?.birthOrder ?? Number.MAX_SAFE_INTEGER;
+			const orderB = nodeById.get(b)?.birthOrder ?? Number.MAX_SAFE_INTEGER;
+			if (orderA !== orderB) return orderA - orderB;
+			return a.localeCompare(b);
 		});
 	}
 
@@ -95,7 +106,8 @@ export function adaptTreeToFamilyChart(tree: ProjectedFamilyTree): AdaptedFamily
 				rawSex: node.sex,
 				fullName: node.fullName,
 				generationOffset: node.generationOffset,
-				isDeceased: node.isDeceased
+				isDeceased: node.isDeceased,
+				birthOrder: node.birthOrder
 			},
 			rels: {
 				parents: parentsMap.get(node.id) ?? [],

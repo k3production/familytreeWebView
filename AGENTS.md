@@ -33,6 +33,7 @@ Run these before finishing code changes:
 - **No hardcoded UI strings:** Add every user-facing label, heading, tooltip (`title`), `aria-label`, and error message to `src/lib/i18n/messages.ts` for both `en` and `id`, and render via `i18n.t('...')`.
 - **Styling:** Use Tailwind v4 utilities, `@theme` tokens from `src/routes/layout.css`, `cn()` from `#lib/utils/cn.js`, and shared helpers in `src/lib/components/ui/`. Use `focus-visible:outline-hidden` with `focus-visible:ring-4`.
 - **Reading-first & responsive:** Design mobile-first across smartphone, tablet, and desktop with zero horizontal page overflow, minimum `16px` (`text-base`) labels / `18px` (`text-lg`) primary text, high contrast, and `≥ 48×48px` touch targets.
+- **Responsive feedback & loading states:** Never leave screen transitions, form submissions, or async actions without visible feedback. Maintain global route-transition progress (`NavigationProgress` + `aria-busy`), immediate pending/disabled states on submit buttons and navigation controls, and accessible localized `role="status"` loading messages (`motion-reduce:animate-none`).
 
 ### Security & BFF Boundaries
 

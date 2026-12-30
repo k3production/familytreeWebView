@@ -64,6 +64,10 @@ Because the app's primary purpose is **reading** family records across a wide au
 - **Calm, Low-Cognitive-Load Layouts:**
   - Favor uncluttered screens with generous whitespace, clear headings, predictable back navigation, plain everyday wording, and clear confirmation prompts for destructive actions.
   - Respect `prefers-reduced-motion` (`motion-reduce:`) and avoid sudden transitions or auto-animating elements.
+- **Perceived Responsiveness & Loading Feedback:**
+  - Never leave screen transitions, form submissions, or async actions without visible feedback—users (especially on slower mobile connections) must always know their tap or click was registered.
+  - Keep global route-transition feedback (`NavigationProgress` driven by `$app/state` `navigating`) with a short anti-flicker delay (`~150ms`), a high-contrast progress bar, a non-color-only localized status indicator (`role="status"`, `aria-live="polite"`, `≥ 16px` text paired with a spinner that respects `motion-reduce:animate-none`), and `aria-busy` on the main content region.
+  - Show immediate pending/disabled states on navigation controls, async buttons, and form submissions (including full-page `POST` forms such as family switching and logout) to prevent duplicate taps and perceived unresponsiveness.
 
 ---
 

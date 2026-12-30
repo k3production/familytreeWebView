@@ -157,10 +157,8 @@ export class TreePageState {
 		}
 		for (const list of map.values()) {
 			list.sort((a, b) => {
-				const ya = a.birthYear ?? '9999';
-				const yb = b.birthYear ?? '9999';
-				if (ya !== yb) return ya.localeCompare(yb);
-				return a.fullName.localeCompare(b.fullName);
+				if (a.birthOrder !== b.birthOrder) return a.birthOrder - b.birthOrder;
+				return a.id.localeCompare(b.id);
 			});
 		}
 		return map;
@@ -183,10 +181,8 @@ export class TreePageState {
 				.map((id) => this.nodeById.get(id))
 				.filter((n): n is ProjectedTreeNode => n !== undefined)
 				.sort((a, b) => {
-					const ya = a.birthYear ?? '9999';
-					const yb = b.birthYear ?? '9999';
-					if (ya !== yb) return ya.localeCompare(yb);
-					return a.fullName.localeCompare(b.fullName);
+					if (a.birthOrder !== b.birthOrder) return a.birthOrder - b.birthOrder;
+					return a.id.localeCompare(b.id);
 				});
 
 		const groups: PartnerChildrenGroup[] = [];

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { navigating } from '$app/state';
+	import { cn } from '#lib/utils/cn.js';
 	import type { LayoutProps } from './$types';
 	import AppFooter from './_components/AppFooter.svelte';
 	import AppHeader from './_components/AppHeader.svelte';
@@ -7,6 +9,22 @@
 	let { data, children }: LayoutProps = $props();
 
 	let mobileSidebarOpen = $state(false);
+	let isSlowNavigating = $state(false);
+
+	$effect(() => {
+		if (navigating.to === null) {
+			isSlowNavigating = false;
+			return;
+		}
+
+		const timer = setTimeout(() => {
+			isSlowNavigating = true;
+		}, 150);
+
+		return () => {
+			clearTimeout(timer);
+		};
+	});
 
 	function closeSidebar(): void {
 		mobileSidebarOpen = false;
@@ -45,7 +63,14 @@
 			availableFamilies={data.availableFamilies}
 		/>
 
-		<main id="main-content" class="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+		<main
+			id="main-content"
+			aria-busy={isSlowNavigating}
+			class={cn(
+				'min-w-0 flex-1 p-4 transition-opacity duration-150 motion-reduce:transition-none sm:p-6 lg:p-8',
+				isSlowNavigating && 'opacity-60'
+			)}
+		>
 			{@render children()}
 		</main>
 	</div>

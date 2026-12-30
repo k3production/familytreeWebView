@@ -15,6 +15,20 @@
 	--color-brand-error-border: #b91c1c;
 	--color-brand-error-ink: #991b1b;
 
+	/* Gender colors (paired with square/rounded shapes + male/female icons for color-blind safety) */
+	--color-sex-male-bg: #eff6ff;
+	--color-sex-male-border: #2563eb;
+	--color-sex-male-avatar: #dbeafe;
+	--color-sex-female-bg: #fdf2f8;
+	--color-sex-female-border: #db2777;
+	--color-sex-female-avatar: #fce7f3;
+}
+
+/*
+ * Always emit generation and zone custom properties even when referenced dynamically
+ * via inline styles (`var(--color-gen-*)`) or imperative SVG attributes.
+ */
+@theme static {
 	/* Okabe-Ito-based color-blind-safe generation palette (paired with non-color patterns) */
 	--color-gen-0: #0072b2;
 	--color-gen-1: #e69f00;
@@ -29,14 +43,6 @@
 	--color-tree-zone-current: #ecf7f0;
 	--color-tree-zone-descendants: #f6f7f9;
 	--color-tree-zone-divider: #94a3b8;
-
-	/* Gender colors (paired with square/rounded shapes + male/female icons for color-blind safety) */
-	--color-sex-male-bg: #eff6ff;
-	--color-sex-male-border: #2563eb;
-	--color-sex-male-avatar: #dbeafe;
-	--color-sex-female-bg: #fdf2f8;
-	--color-sex-female-border: #db2777;
-	--color-sex-female-avatar: #fce7f3;
 }
 
 html[data-text-size='large'] {

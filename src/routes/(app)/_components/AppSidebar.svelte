@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { inputClasses } from '#lib/components/ui/styles.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
@@ -33,11 +33,13 @@
 	const i18n = getI18nContext();
 	let settingsExpanded = $state(true);
 	let peopleExpanded = $state(true);
+	let switchingFamily = $state(false);
 
 	const isAdmin = $derived(isGlobalAdmin || userRole === 'ADMIN' || userRole === 'FAMILY_ADMIN');
 	const canAccessSettings = $derived(isAdmin || canAccessImport);
 	const showFamilySwitcher = $derived(isGlobalAdmin || availableFamilies.length > 1);
 	const currentFamilyValue = $derived(activeFamilyId !== null ? String(activeFamilyId) : 'global');
+	const pendingPathname = $derived(navigating.to?.url.pathname ?? null);
 
 	const familiesHref = '/settings/families';
 	const additionalInfoHref = '/settings/additional-information';
@@ -51,6 +53,22 @@
 	const isPeopleSectionActive = $derived(page.url.pathname.startsWith('/people'));
 	const isSearchPeopleActive = $derived(page.url.pathname.startsWith(searchPeopleHref));
 	const isAddPersonActive = $derived(page.url.pathname.startsWith(addPersonHref));
+
+	const isFamiliesPending = $derived(
+		!isFamiliesActive && (pendingPathname?.startsWith(familiesHref) ?? false)
+	);
+	const isAdditionalInfoPending = $derived(
+		!isAdditionalInfoActive && (pendingPathname?.startsWith(additionalInfoHref) ?? false)
+	);
+	const isImportPending = $derived(
+		!isImportActive && (pendingPathname?.startsWith(importHref) ?? false)
+	);
+	const isSearchPeoplePending = $derived(
+		!isSearchPeopleActive && (pendingPathname?.startsWith(searchPeopleHref) ?? false)
+	);
+	const isAddPersonPending = $derived(
+		!isAddPersonActive && (pendingPathname?.startsWith(addPersonHref) ?? false)
+	);
 
 	function toggleSettings(): void {
 		settingsExpanded = !settingsExpanded;
@@ -67,6 +85,9 @@
 			<form
 				method="POST"
 				action="/switch-family"
+				onsubmit={() => {
+					switchingFamily = true;
+				}}
 				class="mb-3 flex flex-col gap-2 rounded-xl border-2 border-brand-border bg-brand-surface p-3"
 			>
 				<input type="hidden" name="redirectTo" value={page.url.pathname} />
@@ -89,9 +110,26 @@
 						<option value={String(family.id)}>{family.name}</option>
 					{/each}
 				</select>
-				<Button type="submit" fullWidth title={i18n.t('sidebar.switchFamily')}>
-					<i class="bi bi-arrow-left-right text-lg leading-none" aria-hidden="true"></i>
-					<span class="sr-only sm:not-sr-only">{i18n.t('sidebar.switchFamily')}</span>
+				<Button
+					type="submit"
+					fullWidth
+					disabled={switchingFamily}
+					title={switchingFamily
+						? i18n.t('sidebar.switchingFamily')
+						: i18n.t('sidebar.switchFamily')}
+				>
+					<i
+						class={cn(
+							'bi text-lg leading-none',
+							switchingFamily
+								? 'bi-arrow-repeat inline-block animate-spin motion-reduce:animate-none'
+								: 'bi-arrow-left-right'
+						)}
+						aria-hidden="true"
+					></i>
+					<span class="sr-only sm:not-sr-only">
+						{switchingFamily ? i18n.t('sidebar.switchingFamily') : i18n.t('sidebar.switchFamily')}
+					</span>
 				</Button>
 			</form>
 		{/if}
@@ -150,7 +188,13 @@
 												: 'text-brand-primary'}"
 											aria-hidden="true"
 										></i>
-										<span>{i18n.t('sidebar.families')}</span>
+										<span class="flex-1">{i18n.t('sidebar.families')}</span>
+										{#if isFamiliesPending}
+											<i
+												class="bi bi-arrow-repeat inline-block shrink-0 animate-spin text-base leading-none text-brand-primary motion-reduce:animate-none"
+												aria-hidden="true"
+											></i>
+										{/if}
 									</a>
 								</li>
 
@@ -172,7 +216,13 @@
 												: 'text-brand-primary'}"
 											aria-hidden="true"
 										></i>
-										<span>{i18n.t('sidebar.additionalInformation')}</span>
+										<span class="flex-1">{i18n.t('sidebar.additionalInformation')}</span>
+										{#if isAdditionalInfoPending}
+											<i
+												class="bi bi-arrow-repeat inline-block shrink-0 animate-spin text-base leading-none text-brand-primary motion-reduce:animate-none"
+												aria-hidden="true"
+											></i>
+										{/if}
 									</a>
 								</li>
 							{/if}
@@ -196,7 +246,13 @@
 												: 'text-brand-primary'}"
 											aria-hidden="true"
 										></i>
-										<span>{i18n.t('sidebar.import')}</span>
+										<span class="flex-1">{i18n.t('sidebar.import')}</span>
+										{#if isImportPending}
+											<i
+												class="bi bi-arrow-repeat inline-block shrink-0 animate-spin text-base leading-none text-brand-primary motion-reduce:animate-none"
+												aria-hidden="true"
+											></i>
+										{/if}
 									</a>
 								</li>
 							{/if}
@@ -253,7 +309,13 @@
 										: 'text-brand-primary'}"
 									aria-hidden="true"
 								></i>
-								<span>{i18n.t('sidebar.searchPeople')}</span>
+								<span class="flex-1">{i18n.t('sidebar.searchPeople')}</span>
+								{#if isSearchPeoplePending}
+									<i
+										class="bi bi-arrow-repeat inline-block shrink-0 animate-spin text-base leading-none text-brand-primary motion-reduce:animate-none"
+										aria-hidden="true"
+									></i>
+								{/if}
 							</a>
 						</li>
 
@@ -276,7 +338,13 @@
 											: 'text-brand-primary'}"
 										aria-hidden="true"
 									></i>
-									<span>{i18n.t('sidebar.addFamilyMember')}</span>
+									<span class="flex-1">{i18n.t('sidebar.addFamilyMember')}</span>
+									{#if isAddPersonPending}
+										<i
+											class="bi bi-arrow-repeat inline-block shrink-0 animate-spin text-base leading-none text-brand-primary motion-reduce:animate-none"
+											aria-hidden="true"
+										></i>
+									{/if}
 								</a>
 							</li>
 						{/if}

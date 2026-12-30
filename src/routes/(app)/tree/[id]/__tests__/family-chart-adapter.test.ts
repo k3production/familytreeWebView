@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectedFamilyTree } from '#lib/types/tree.js';
-import { adaptTreeToFamilyChart } from '../family-chart-adapter.js';
+import { adaptTreeToFamilyChart, compareFamilyChartChildren } from '../family-chart-adapter.js';
 import { partnershipKey } from '../tree-visuals.js';
 
 describe('adaptTreeToFamilyChart', () => {
-	it('sorts spouses (SPOUSE before EX_SPOUSE, then startDate) and children (birthYear, unknown last)', () => {
+	it('sorts spouses (SPOUSE before EX_SPOUSE, then startDate) and children by birthOrder (oldest left, undated right)', () => {
 		const tree: ProjectedFamilyTree = {
 			rootPersonId: 'budi',
 			upDepth: 5,
@@ -19,7 +19,8 @@ describe('adaptTreeToFamilyChart', () => {
 					birthYear: '1978',
 					deathYear: null,
 					isDeceased: false,
-					generationOffset: 0
+					generationOffset: 0,
+					birthOrder: 0
 				},
 				{
 					id: 'ex',
@@ -29,7 +30,8 @@ describe('adaptTreeToFamilyChart', () => {
 					birthYear: '1979',
 					deathYear: null,
 					isDeceased: false,
-					generationOffset: 0
+					generationOffset: 0,
+					birthOrder: 1
 				},
 				{
 					id: 'wife2',
@@ -39,7 +41,8 @@ describe('adaptTreeToFamilyChart', () => {
 					birthYear: '1984',
 					deathYear: null,
 					isDeceased: false,
-					generationOffset: 0
+					generationOffset: 0,
+					birthOrder: 3
 				},
 				{
 					id: 'wife1',
@@ -49,17 +52,30 @@ describe('adaptTreeToFamilyChart', () => {
 					birthYear: '1980',
 					deathYear: null,
 					isDeceased: false,
-					generationOffset: 0
+					generationOffset: 0,
+					birthOrder: 2
 				},
 				{
-					id: 'childUnknownDob',
+					id: 'childUnknownDobHighId',
+					fullName: 'Zara',
+					alias: null,
+					sex: null,
+					birthYear: null,
+					deathYear: null,
+					isDeceased: false,
+					generationOffset: 1,
+					birthOrder: 7
+				},
+				{
+					id: 'childUnknownDobLowId',
 					fullName: 'Nadia',
 					alias: null,
 					sex: null,
 					birthYear: null,
 					deathYear: null,
 					isDeceased: false,
-					generationOffset: 1
+					generationOffset: 1,
+					birthOrder: 6
 				},
 				{
 					id: 'child2001',
@@ -69,7 +85,8 @@ describe('adaptTreeToFamilyChart', () => {
 					birthYear: '2001',
 					deathYear: null,
 					isDeceased: false,
-					generationOffset: 1
+					generationOffset: 1,
+					birthOrder: 5
 				},
 				{
 					id: 'child1999',
@@ -79,12 +96,15 @@ describe('adaptTreeToFamilyChart', () => {
 					birthYear: '1999',
 					deathYear: null,
 					isDeceased: false,
-					generationOffset: 1
+					generationOffset: 1,
+					birthOrder: 4
 				}
 			],
 			parentChildEdges: [
-				{ parentId: 'budi', childId: 'childUnknownDob' },
-				{ parentId: 'wife1', childId: 'childUnknownDob' },
+				{ parentId: 'budi', childId: 'childUnknownDobHighId' },
+				{ parentId: 'wife1', childId: 'childUnknownDobHighId' },
+				{ parentId: 'budi', childId: 'childUnknownDobLowId' },
+				{ parentId: 'wife1', childId: 'childUnknownDobLowId' },
 				{ parentId: 'budi', childId: 'child2001' },
 				{ parentId: 'wife1', childId: 'child2001' },
 				{ parentId: 'budi', childId: 'child1999' },
@@ -120,9 +140,22 @@ describe('adaptTreeToFamilyChart', () => {
 
 		const budiDatum = adapted.data.find((d) => d.id === 'budi')!;
 		expect(budiDatum.rels.spouses).toEqual(['wife1', 'wife2', 'ex']);
-		expect(budiDatum.rels.children).toEqual(['child1999', 'child2001', 'childUnknownDob']);
+		expect(budiDatum.rels.children).toEqual([
+			'child1999',
+			'child2001',
+			'childUnknownDobLowId',
+			'childUnknownDobHighId'
+		]);
 
-		const unknownSexDatum = adapted.data.find((d) => d.id === 'childUnknownDob')!;
+		const childDatums = adapted.data.filter((d) => d.id.startsWith('child'));
+		expect([...childDatums].sort(compareFamilyChartChildren).map((d) => d.id)).toEqual([
+			'child1999',
+			'child2001',
+			'childUnknownDobLowId',
+			'childUnknownDobHighId'
+		]);
+
+		const unknownSexDatum = adapted.data.find((d) => d.id === 'childUnknownDobLowId')!;
 		expect(unknownSexDatum.data.rawSex).toBeNull();
 		expect(unknownSexDatum.rels.parents).toEqual(['budi', 'wife1']);
 
