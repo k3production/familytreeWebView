@@ -38,6 +38,7 @@ Every page and shared layout **must** cater to three primary form factors using 
 | **PC / Laptop** | `≥ 1024px`       | `lg:`, `xl:`, `2xl:`  | Multi-column workspaces, persistent navigation, side-by-side detail panels, hover states, and keyboard-friendly controls. Constrain readable text/form containers (`max-w-*`) so wide monitors do not stretch content excessively.                                                              |
 
 - **CSS-First Responsiveness:** Use Tailwind responsive utilities and container queries (`@container`) for layout adaptation—never branch routes or templates based on `User-Agent` sniffing.
+- **Viewport-Fitted Canvases:** Size full-height canvases (charts, diagrams, maps) with dynamic viewport units (`dvh`, e.g. `h-[calc(100dvh-14rem)] min-h-[420px]`) instead of fixed pixel heights so they never clip at the bottom or leave unused space on phones, and refit via `ResizeObserver` on rotation or resize.
 - **No Unintended Overflow:** Ensure zero horizontal page scrolling (`overflow-x`) across all three form factors; keep interactive canvases, diagrams, or wide data tables contained within their own pan/scroll viewports.
 - **Three-Tier Verification:** Verify every page across representative smartphone (`~390px`), tablet (`~768px`), and laptop/desktop (`≥ 1280px`) viewports to ensure no clipped controls, overlapping text, or unreachable actions.
 
@@ -58,6 +59,7 @@ Because the app's primary purpose is **reading** family records across a wide au
 - **Forgiving Touch Ergonomics & Explicit Controls:**
   - Size primary buttons, links, and tree controls to at least **`48×48px`** with at least **`8–12px` (`gap-2` / `gap-3`)** spacing between adjacent interactive elements to prevent mis-taps.
   - Always pair icons with clear, plain-language text labels on `sm:` and wider viewports (e.g., `"Back"`, `"Zoom In"`, `"Zoom Out"`, `"Reset View"`). On smaller viewports (`< sm`), buttons show only their icon (`min-h-12 min-w-12`) with the localized label kept for screen readers (`sr-only sm:not-sr-only`) and exposed as a tooltip (`title`). Avoid hover-only information or gesture-only interactions (like hidden swipe actions).
+  - **Forgiving text & date inputs:** Accept natural human entry (e.g., `6/10/1975` as well as `06/10/1975`), parse and validate immediately so submit states respond right away, and keep the user's raw text intact while the field is focused—normalizing display formatting (such as zero-padding to `dd/mm/yyyy`) on `blur` so the input never fights cursor placement or edits.
 - **Accessible Tree Reading on Smartphones:**
   - Pair any interactive pan/zoom tree canvas with large on-screen **`+` / `−` / `Center`** buttons so users never have to rely solely on two-finger pinch gestures.
   - Offer a **simple card/list family view** (e.g., Parents → Selected Person → Spouse & Children) alongside the graphical tree so low-vision smartphone users can read relationships linearly with large text and simple vertical scrolling.

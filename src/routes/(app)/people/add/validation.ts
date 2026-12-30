@@ -12,7 +12,7 @@ export const ALLOWED_PHOTO_MIME_TYPES: ReadonlySet<string> = new Set([
 
 const YEAR_ONLY_PATTERN = /^\d{4}$/;
 const FULL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DMY_DATE_PATTERN = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+const DMY_DATE_PATTERN = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
 
 export function formatIsoToDmy(value: string): string {
 	const match = FULL_DATE_PATTERN.exec(value.trim());
@@ -27,7 +27,9 @@ export function parseDmyToIso(raw: string): string | null {
 	if (!match) {
 		return null;
 	}
-	return `${match[3]}-${match[2]}-${match[1]}`;
+	const day = match[1].padStart(2, '0');
+	const month = match[2].padStart(2, '0');
+	return `${match[3]}-${month}-${day}`;
 }
 
 export function getCurrentDate(): Date {

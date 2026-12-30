@@ -89,7 +89,7 @@ No meaning relies on color alone:
 | **Starting / Focused Person**         | Brand primary ring                                                                              | Solid 4px ring (starting person) / dashed 4px ring + pin icon (highlighted person from Full Family)                |
 | **Lineage Zones (default view only)** | Soft tinted background bands                                                                    | Dashed horizontal dividers + _Ancestors_ / _You & Partner(s)_ / _Descendants_ labels (omitted in Full Family view) |
 
-- Card names use dark ink on white (`≥ 7:1` contrast) at `≥ 16px`, interactive controls meet `≥ 48×48px`, smartphones default to **List View**, and `prefers-reduced-motion` disables chart transition animations (`transition_time = 0`).
+- Card names use dark ink on white (`≥ 7:1` contrast) at `≥ 16px`, interactive controls meet `≥ 48×48px`, the chart opens by default on all devices (including smartphones) and is sized with `dvh` units so it fits the phone viewport, and `prefers-reduced-motion` disables chart transition animations (`transition_time = 0`).
 
 ---
 

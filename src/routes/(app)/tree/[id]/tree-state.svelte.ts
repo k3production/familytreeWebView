@@ -10,6 +10,7 @@ import {
 	computeTopAncestorBranches,
 	type TopAncestorBranch
 } from './top-ancestors.js';
+import { computeLineageInfo, type LineageSpouseEntry } from './tree-lineage.js';
 import { partnershipKey } from './tree-visuals.js';
 
 export type TreeViewMode = 'chart' | 'list';
@@ -21,6 +22,11 @@ export interface PartnerChildrenGroup {
 	startDate: string | null;
 	endDate: string | null;
 	children: ProjectedTreeNode[];
+}
+
+export interface LineageListEntry {
+	person: ProjectedTreeNode;
+	spouses: Array<{ person: ProjectedTreeNode; entry: LineageSpouseEntry }>;
 }
 
 export interface TreePageStateOptions {
@@ -159,6 +165,45 @@ export class TreePageState {
 			list.sort((a, b) => {
 				if (a.birthOrder !== b.birthOrder) return a.birthOrder - b.birthOrder;
 				return a.id.localeCompare(b.id);
+			});
+		}
+		return map;
+	});
+
+	lineageInfo = $derived.by(() => computeLineageInfo(this.tree));
+
+	/** Generation offsets that contain at least one direct-lineage person (for the list view). */
+	lineageGenerationOffsets = $derived.by(() => {
+		const offsets = new SvelteSet<number>();
+		for (const node of this.tree.nodes) {
+			const role = this.lineageInfo.roleById.get(node.id);
+			if (role === 'root' || role === 'lineage') offsets.add(node.generationOffset);
+		}
+		return [...offsets].sort((a, b) => a - b);
+	});
+
+	/** Direct-lineage people per generation, each with spouses nested beneath them. */
+	lineageEntriesByGeneration = $derived.by(() => {
+		const map = new SvelteMap<number, LineageListEntry[]>();
+		for (const node of this.tree.nodes) {
+			const role = this.lineageInfo.roleById.get(node.id);
+			if (role !== 'root' && role !== 'lineage') continue;
+			const spouses = (this.lineageInfo.spousesByLineageId.get(node.id) ?? [])
+				.map((entry) => ({ person: this.nodeById.get(entry.spouseId), entry }))
+				.filter(
+					(item): item is { person: ProjectedTreeNode; entry: LineageSpouseEntry } =>
+						item.person !== undefined
+				);
+			const list = map.get(node.generationOffset) ?? [];
+			list.push({ person: node, spouses });
+			map.set(node.generationOffset, list);
+		}
+		for (const list of map.values()) {
+			list.sort((a, b) => {
+				if (a.person.birthOrder !== b.person.birthOrder) {
+					return a.person.birthOrder - b.person.birthOrder;
+				}
+				return a.person.id.localeCompare(b.person.id);
 			});
 		}
 		return map;

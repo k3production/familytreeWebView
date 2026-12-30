@@ -95,6 +95,7 @@ src/
 ## 4. Validation, Error Handling & Code Quality
 
 - **Double Validation:** Validate form inputs on the SvelteKit server (e.g., Zod/Valibot) before calling Spring Boot to fail fast, while still mapping Spring Boot's `400 Bad Request` field validation errors gracefully.
+- **Forgiving Input Parsing & Normalization:** Accept natural human input variations—such as 1- or 2-digit day/month in `d/m/yyyy` dates (`6/10/1975` as well as `06/10/1975`) and surrounding whitespace—and normalize them to canonical ISO/API formats (`yyyy-MM-dd`) before running strict semantic validation (calendar validity, date ranges, future-date checks).
 - **Code Quality:** Enforce `"strict": true` in `tsconfig.json` and run `svelte-check`, `eslint`, and `prettier` (with `prettier-plugin-svelte` and `prettier-plugin-tailwindcss`) in CI.
 - **Security Standards:** Follow [SECURITY_STANDARD.md](./SECURITY_STANDARD.md) for authorization, CSRF protection, PII minimization, anti-indexing, anti-scraping, CSP, and HTTP security headers.
 

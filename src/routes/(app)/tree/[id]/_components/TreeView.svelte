@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { linkButtonClasses } from '#lib/components/ui/styles.js';
@@ -18,13 +17,6 @@
 	let { state: pageState }: Props = $props();
 
 	const i18n = getI18nContext();
-
-	onMount(() => {
-		// Default to List View on smartphones (< 768px) for reading-first accessibility
-		if (typeof window !== 'undefined' && window.innerWidth < 768) {
-			pageState.setViewMode('list');
-		}
-	});
 </script>
 
 <section aria-labelledby="family-tree-heading" class="mx-auto flex w-full max-w-7xl flex-col gap-4">

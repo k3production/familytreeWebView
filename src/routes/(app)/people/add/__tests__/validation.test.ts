@@ -27,11 +27,21 @@ describe('validation helpers', () => {
 		expect(validateFlexibleDate('85', fixedNow)).toBe('people.add.error.invalidDateFormat');
 	});
 
-	it('converts between ISO yyyy-MM-dd and display dd/mm/yyyy formats', () => {
+	it('converts between ISO yyyy-MM-dd and display dd/mm/yyyy formats (including 1-digit day/month)', () => {
 		expect(formatIsoToDmy('1985-12-29')).toBe('29/12/1985');
 		expect(formatIsoToDmy('1985')).toBe('1985');
 		expect(parseDmyToIso('29/12/1985')).toBe('1985-12-29');
+		expect(parseDmyToIso('6/10/1975')).toBe('1975-10-06');
+		expect(parseDmyToIso('06/5/1975')).toBe('1975-05-06');
+		expect(parseDmyToIso('6/5/1975')).toBe('1975-05-06');
 		expect(parseDmyToIso('29-12-1985')).toBeNull();
+		expect(validateFlexibleDate(parseDmyToIso('6/10/1975')!, fixedNow)).toBeNull();
+		expect(validateFlexibleDate(parseDmyToIso('0/10/1975')!, fixedNow)).toBe(
+			'people.add.error.invalidDateFormat'
+		);
+		expect(validateFlexibleDate(parseDmyToIso('31/2/1975')!, fixedNow)).toBe(
+			'people.add.error.invalidDateFormat'
+		);
 	});
 
 	it('detects invalid date ranges for birth/death and partnership start/end', () => {

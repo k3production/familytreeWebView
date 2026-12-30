@@ -36,6 +36,7 @@
 	const todayIso = getTodayIsoDate();
 
 	let manualYearOnlyMode = $state(false);
+	let focusedExactText = $state<string | null>(null);
 	let nativePickerEl = $state<HTMLInputElement | null>(null);
 
 	const yearOnlyMode = $derived.by(() => {
@@ -43,11 +44,18 @@
 		if (isYearOnlyDate(value)) return true;
 		return manualYearOnlyMode;
 	});
-	const exactDisplayValue = $derived(isFullIsoDate(value) ? formatIsoToDmy(value) : value);
+	const exactDisplayValue = $derived(
+		focusedExactText !== null
+			? focusedExactText
+			: isFullIsoDate(value)
+				? formatIsoToDmy(value)
+				: value
+	);
 	const nativePickerValue = $derived(isFullIsoDate(value) ? value : '');
 
 	function switchMode(toYearOnly: boolean): void {
 		if (disabled || yearOnlyMode === toYearOnly) return;
+		focusedExactText = null;
 		manualYearOnlyMode = toYearOnly;
 		const trimmed = value.trim();
 		if (toYearOnly) {
@@ -70,15 +78,21 @@
 	function handleExactTextInput(event: Event): void {
 		const target = event.currentTarget as HTMLInputElement;
 		const raw = target.value;
+		focusedExactText = raw;
 		const parsedIso = parseDmyToIso(raw);
 		const next = parsedIso ?? raw;
 		value = next;
 		onchange?.(next);
 	}
 
+	function handleExactTextBlur(): void {
+		focusedExactText = null;
+	}
+
 	function handleNativePickerChange(event: Event): void {
 		const target = event.currentTarget as HTMLInputElement;
 		const iso = target.value;
+		focusedExactText = null;
 		value = iso;
 		onchange?.(iso);
 	}
@@ -160,6 +174,7 @@
 				maxlength="10"
 				value={exactDisplayValue}
 				oninput={handleExactTextInput}
+				onblur={handleExactTextBlur}
 				{disabled}
 				placeholder={i18n.t('people.add.date.dmyPlaceholder')}
 				aria-invalid={error ? 'true' : undefined}

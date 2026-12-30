@@ -4,6 +4,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import { linkButtonClasses } from '#lib/components/ui/styles.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
+	import type { PartnershipStatus } from '#lib/types/api.js';
 	import type { ProjectedTreeNode } from '#lib/types/tree.js';
 	import type { TreePageState } from '../tree-state.svelte.js';
 	import {
@@ -68,25 +69,29 @@
 	}
 </script>
 
-{#snippet personRow(person: ProjectedTreeNode, subtitle?: string)}
+{#snippet personRow(person: ProjectedTreeNode, subtitle?: string, isSpouse = false)}
 	{@const isFocused = person.id === pageState.focusPersonId}
 	<div
 		class="flex flex-wrap items-center justify-between gap-3 border-2 p-3 sm:p-4 {cardShapeClass(
 			person.sex
-		)} {isFocused ? 'ring-4 ring-brand-primary/35' : ''}"
+		)} {isSpouse ? 'border-dashed bg-brand-card/90' : ''} {isFocused
+			? 'ring-4 ring-brand-primary/35'
+			: ''}"
 	>
 		<div class="flex min-w-0 flex-1 items-center gap-3">
 			<div
-				class="flex size-11 shrink-0 items-center justify-center rounded-full text-xl {avatarToneClass(
-					person.sex
-				)}"
+				class="flex shrink-0 items-center justify-center rounded-full {isSpouse
+					? 'size-9 text-lg'
+					: 'size-11 text-xl'} {avatarToneClass(person.sex)}"
 				aria-hidden="true"
 			>
 				<i class="bi bi-person-fill"></i>
 			</div>
 			<div class="min-w-0 flex-1">
 				<div class="flex flex-wrap items-center gap-2">
-					<span class="text-lg font-bold text-brand-ink">{person.fullName}</span>
+					<span class="text-lg {isSpouse ? 'font-semibold' : 'font-bold'} text-brand-ink">
+						{person.fullName}
+					</span>
 					<i class="bi {sexIconClass(person.sex)} text-base text-brand-muted" aria-hidden="true"
 					></i>
 					{#if person.isDeceased}
@@ -121,6 +126,31 @@
 				<span class="sr-only sm:not-sr-only">{i18n.t('people.search.openProfile')}</span>
 			</a>
 		</div>
+	</div>
+{/snippet}
+
+{#snippet spouseRow(spouse: ProjectedTreeNode, status: PartnershipStatus, partnerName: string)}
+	{@const isEx = status === 'EX_SPOUSE'}
+	{@const badgeText = `${isEx ? i18n.t('tree.list.exSpouseOf') : i18n.t('tree.list.spouseOf')} ${partnerName}`}
+	<div
+		role="group"
+		aria-label={`${spouse.fullName}, ${badgeText}`}
+		class="ml-5 flex flex-col gap-2 border-l-4 border-dashed border-brand-border pl-3 sm:ml-10 sm:pl-5"
+	>
+		<span
+			class="inline-flex w-fit max-w-full items-center gap-2 rounded-full border-2 px-3 py-1 text-base font-semibold text-brand-ink {isEx
+				? 'border-dashed border-brand-error-border bg-brand-error-bg'
+				: 'border-brand-border bg-brand-surface'}"
+		>
+			<i
+				class="bi {isEx
+					? 'bi-heartbreak-fill text-brand-error-border'
+					: 'bi-heart-fill text-brand-primary'}"
+				aria-hidden="true"
+			></i>
+			<span>{badgeText}</span>
+		</span>
+		{@render personRow(spouse, undefined, true)}
 	</div>
 {/snippet}
 
@@ -176,7 +206,8 @@
 											group.partner,
 											group.status === 'EX_SPOUSE'
 												? i18n.t('tree.list.statusExSpouse')
-												: i18n.t('tree.list.statusSpouse')
+												: i18n.t('tree.list.statusSpouse'),
+											pageState.lineageInfo.roleById.get(group.partner.id) === 'spouse'
 										)}
 									{:else}
 										<p class="text-lg font-semibold text-brand-muted">
@@ -236,8 +267,9 @@
 			{i18n.t('tree.list.heading')}
 		</h2>
 
-		{#each pageState.generationOffsets as offset (offset)}
-			{@const members = pageState.nodesByGeneration.get(offset) ?? []}
+		{#each pageState.lineageGenerationOffsets as offset (offset)}
+			{@const members = pageState.lineageEntriesByGeneration.get(offset) ?? []}
+			{@const memberCount = members.reduce((sum, m) => sum + 1 + m.spouses.length, 0)}
 			{@const expanded = isGenerationExpanded(offset)}
 			<div class="overflow-hidden rounded-xl border-2 border-brand-border">
 				<div
@@ -251,7 +283,7 @@
 					class="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 bg-brand-surface px-4 py-3 text-left text-lg font-bold text-brand-ink hover:bg-brand-primary/10 focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
 				>
 					<span>
-						{formatGenerationLabel(offset, (k) => i18n.t(k))} ({members.length})
+						{formatGenerationLabel(offset, (k) => i18n.t(k))} ({memberCount})
 					</span>
 					<i class="bi {expanded ? 'bi-chevron-up' : 'bi-chevron-down'} text-xl" aria-hidden="true"
 					></i>
@@ -259,8 +291,11 @@
 
 				{#if expanded}
 					<div class="flex flex-col gap-2 bg-brand-card p-3 sm:p-4">
-						{#each members as member (member.id)}
-							{@render personRow(member)}
+						{#each members as member (member.person.id)}
+							{@render personRow(member.person)}
+							{#each member.spouses as spouse (spouse.person.id)}
+								{@render spouseRow(spouse.person, spouse.entry.status, member.person.fullName)}
+							{/each}
 						{/each}
 					</div>
 				{/if}

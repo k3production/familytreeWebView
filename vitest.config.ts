@@ -8,7 +8,8 @@ export default defineConfig({
 		conditions: ['browser'],
 		alias: {
 			'$app/env/private': path.resolve(import.meta.dirname, 'src/test-mocks/app-env-private.ts'),
-			'$app/env': path.resolve(import.meta.dirname, 'src/test-mocks/app-env.ts')
+			'$app/env': path.resolve(import.meta.dirname, 'src/test-mocks/app-env.ts'),
+			'$app/paths': path.resolve(import.meta.dirname, 'src/test-mocks/app-paths.ts')
 		}
 	},
 	test: {

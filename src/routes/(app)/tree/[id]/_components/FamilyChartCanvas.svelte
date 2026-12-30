@@ -47,6 +47,8 @@
 	}
 
 	let chartInstance: Chart | null = null;
+	let resizeObserver: ResizeObserver | null = null;
+	let resizeFrame = 0;
 	let chartHandlers: FamilyChartHandlers | null = null;
 	let reducedMotion = false;
 
@@ -436,6 +438,22 @@
 				chart.updateTree({ initial: true, tree_position: 'main_to_middle' });
 				chartInstance = chart;
 				loading = false;
+
+				// Keep the chart sized to its viewport-driven container (rotation, address bar, resize)
+				if (typeof ResizeObserver !== 'undefined') {
+					let firstObservation = true;
+					resizeObserver = new ResizeObserver(() => {
+						if (firstObservation) {
+							firstObservation = false;
+							return;
+						}
+						cancelAnimationFrame(resizeFrame);
+						resizeFrame = requestAnimationFrame(() => {
+							chartInstance?.updateTree({ tree_position: 'inherit', transition_time: 0 });
+						});
+					});
+					resizeObserver.observe(containerEl);
+				}
 			} catch {
 				if (!cancelled) {
 					loading = false;
@@ -450,6 +468,9 @@
 	});
 
 	onDestroy(() => {
+		resizeObserver?.disconnect();
+		resizeObserver = null;
+		if (typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(resizeFrame);
 		chartInstance = null;
 		chartHandlers = null;
 		if (containerEl) {
@@ -465,7 +486,7 @@
 	</Alert>
 {:else}
 	<div
-		class="relative min-h-[520px] flex-1 overflow-hidden rounded-2xl border-2 border-brand-border bg-brand-surface shadow-xs lg:min-h-[640px]"
+		class="relative h-[calc(100dvh-14rem)] min-h-[420px] w-full flex-1 overflow-hidden rounded-2xl border-2 border-brand-border bg-brand-surface shadow-xs lg:h-auto lg:min-h-[640px]"
 	>
 		{#if loading}
 			<div
@@ -548,10 +569,7 @@
 			{/if}
 		</div>
 
-		<div
-			bind:this={containerEl}
-			class="f3 tree-chart-canvas h-full min-h-[520px] w-full lg:min-h-[640px]"
-		></div>
+		<div bind:this={containerEl} class="f3 tree-chart-canvas absolute inset-0 size-full"></div>
 	</div>
 {/if}
 
