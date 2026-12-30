@@ -17,7 +17,18 @@
 	let { state: pageState }: Props = $props();
 
 	const i18n = getI18nContext();
+
+	function handleWindowKeydown(event: KeyboardEvent): void {
+		if (event.key !== 'Escape') return;
+		if (pageState.selectedPerson) {
+			pageState.closePanel();
+		} else if (pageState.chartFullscreen) {
+			pageState.setChartFullscreen(false);
+		}
+	}
 </script>
+
+<svelte:window onkeydown={handleWindowKeydown} />
 
 <section aria-labelledby="family-tree-heading" class="mx-auto flex w-full max-w-7xl flex-col gap-4">
 	<header
@@ -83,17 +94,32 @@
 				tree={pageState.tree}
 				focusPersonId={pageState.focusPersonId}
 				legendOpen={pageState.legendOpen}
+				fullscreen={pageState.chartFullscreen}
 				onselect={pageState.selectPerson}
 				ontogglelegend={pageState.toggleLegend}
+				ontogglefullscreen={pageState.toggleChartFullscreen}
 			/>
 
 			{#if pageState.selectedPerson}
-				<PersonQuickPanel
-					person={pageState.selectedPerson}
-					isRoot={pageState.selectedPerson.id === pageState.tree.rootPersonId}
-					onclose={pageState.closePanel}
-					oncenter={pageState.centerOnPerson}
-				/>
+				{#if pageState.chartFullscreen}
+					<div
+						class="fixed inset-x-3 bottom-3 z-60 max-h-[75dvh] overflow-y-auto sm:right-4 sm:bottom-4 sm:left-auto sm:w-96"
+					>
+						<PersonQuickPanel
+							person={pageState.selectedPerson}
+							isRoot={pageState.selectedPerson.id === pageState.tree.rootPersonId}
+							onclose={pageState.closePanel}
+							oncenter={pageState.centerOnPerson}
+						/>
+					</div>
+				{:else}
+					<PersonQuickPanel
+						person={pageState.selectedPerson}
+						isRoot={pageState.selectedPerson.id === pageState.tree.rootPersonId}
+						onclose={pageState.closePanel}
+						oncenter={pageState.centerOnPerson}
+					/>
+				{/if}
 			{/if}
 		</div>
 	{:else}

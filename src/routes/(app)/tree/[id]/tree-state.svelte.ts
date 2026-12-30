@@ -55,6 +55,7 @@ export class TreePageState {
 	viewMode = $state<TreeViewMode>('chart');
 	selectedPersonId = $state<string | null>(null);
 	legendOpen = $state(false);
+	chartFullscreen = $state(false);
 	chartError = $state(false);
 
 	constructor(options: TreePageStateOptions) {
@@ -279,6 +280,17 @@ export class TreePageState {
 
 	setViewMode = (mode: TreeViewMode): void => {
 		this.viewMode = mode;
+		if (mode !== 'chart') {
+			this.chartFullscreen = false;
+		}
+	};
+
+	setChartFullscreen = (fullscreen: boolean): void => {
+		this.chartFullscreen = fullscreen;
+	};
+
+	toggleChartFullscreen = (): void => {
+		this.chartFullscreen = !this.chartFullscreen;
 	};
 
 	centerOnPerson = (personId: string): void => {

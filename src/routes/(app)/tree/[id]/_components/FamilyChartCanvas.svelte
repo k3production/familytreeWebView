@@ -5,6 +5,7 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { ProjectedFamilyTree } from '#lib/types/tree.js';
+	import { cn } from '#lib/utils/cn.js';
 	import { adaptTreeToFamilyChart, compareFamilyChartChildren } from '../family-chart-adapter.js';
 	import {
 		formatGenerationLabel,
@@ -17,16 +18,20 @@
 		tree: ProjectedFamilyTree;
 		focusPersonId?: string | null;
 		legendOpen?: boolean;
+		fullscreen?: boolean;
 		onselect: (personId: string) => void;
 		ontogglelegend?: () => void;
+		ontogglefullscreen?: () => void;
 	}
 
 	let {
 		tree,
 		focusPersonId = null,
 		legendOpen = false,
+		fullscreen = false,
 		onselect,
-		ontogglelegend
+		ontogglelegend,
+		ontogglefullscreen
 	}: Props = $props();
 
 	const i18n = getI18nContext();
@@ -236,6 +241,16 @@
 		if (!loading && containerEl) {
 			renderZoneBands(containerEl);
 		}
+	});
+
+	$effect(() => {
+		if (!fullscreen || typeof document === 'undefined') return;
+		toolsOpen = false;
+		const previousOverflow = document.body.style.overflow;
+		document.body.style.overflow = 'hidden';
+		return () => {
+			document.body.style.overflow = previousOverflow;
+		};
 	});
 
 	onMount(() => {
@@ -486,7 +501,12 @@
 	</Alert>
 {:else}
 	<div
-		class="relative h-[calc(100dvh-14rem)] min-h-[420px] w-full flex-1 overflow-hidden rounded-2xl border-2 border-brand-border bg-brand-surface shadow-xs lg:h-auto lg:min-h-[640px]"
+		class={cn(
+			'overflow-hidden bg-brand-surface',
+			fullscreen
+				? 'fixed inset-0 z-50 h-dvh w-screen rounded-none border-0'
+				: 'relative h-[calc(100dvh-14rem)] min-h-[420px] w-full flex-1 rounded-2xl border-2 border-brand-border shadow-xs lg:h-auto lg:min-h-[640px]'
+		)}
 	>
 		{#if loading}
 			<div
@@ -497,75 +517,106 @@
 			</div>
 		{/if}
 
-		<!-- Collapsible chart tools overlay in top-right corner -->
+		<!-- Top-right chart controls: only Exit Full Screen when in full-screen mode -->
 		<div class="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
-			<Button
-				variant={toolsOpen ? 'primary' : 'secondary'}
-				aria-expanded={toolsOpen}
-				aria-label={i18n.t('tree.controls.chartTools')}
-				title={i18n.t('tree.controls.chartTools')}
-				onclick={() => (toolsOpen = !toolsOpen)}
-				class="min-h-12 min-w-12 shadow-md"
-			>
-				<i class="bi {toolsOpen ? 'bi-x-lg' : 'bi-sliders'} text-xl leading-none" aria-hidden="true"
-				></i>
-			</Button>
-
-			{#if toolsOpen}
-				<div
-					role="toolbar"
-					aria-label={i18n.t('tree.controls.chartTools')}
-					class="flex flex-col gap-2 rounded-2xl border-2 border-brand-border bg-brand-card/95 p-2 shadow-lg backdrop-blur-xs"
-				>
+			{#if fullscreen}
+				{#if ontogglefullscreen}
 					<Button
 						variant="secondary"
-						title={i18n.t('tree.controls.zoomIn')}
-						onclick={zoomIn}
-						class="min-h-12 min-w-12 justify-start"
+						aria-label={i18n.t('tree.controls.exitFullscreen')}
+						title={i18n.t('tree.controls.exitFullscreen')}
+						onclick={ontogglefullscreen}
+						class="min-h-12 min-w-12 shadow-md"
 					>
-						<i class="bi bi-zoom-in text-xl leading-none" aria-hidden="true"></i>
-						<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.zoomIn')}</span>
+						<i class="bi bi-fullscreen-exit text-xl leading-none" aria-hidden="true"></i>
+						<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.exitFullscreen')}</span>
 					</Button>
-					<Button
-						variant="secondary"
-						title={i18n.t('tree.controls.zoomOut')}
-						onclick={zoomOut}
-						class="min-h-12 min-w-12 justify-start"
-					>
-						<i class="bi bi-zoom-out text-xl leading-none" aria-hidden="true"></i>
-						<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.zoomOut')}</span>
-					</Button>
-					<Button
-						variant="secondary"
-						title={i18n.t('tree.controls.center')}
-						onclick={centerMain}
-						class="min-h-12 min-w-12 justify-start"
-					>
-						<i class="bi bi-crosshair text-xl leading-none" aria-hidden="true"></i>
-						<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.center')}</span>
-					</Button>
-					<Button
-						variant="secondary"
-						title={i18n.t('tree.controls.fit')}
-						onclick={fitAll}
-						class="min-h-12 min-w-12 justify-start"
-					>
-						<i class="bi bi-arrows-fullscreen text-xl leading-none" aria-hidden="true"></i>
-						<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.fit')}</span>
-					</Button>
-					{#if ontogglelegend}
+				{/if}
+			{:else}
+				<div class="flex items-center gap-2">
+					{#if ontogglefullscreen}
 						<Button
-							variant={legendOpen ? 'primary' : 'secondary'}
-							aria-expanded={legendOpen}
-							title={i18n.t('tree.controls.legend')}
-							onclick={ontogglelegend}
-							class="min-h-12 min-w-12 justify-start"
+							variant="secondary"
+							aria-label={i18n.t('tree.controls.fullscreen')}
+							title={i18n.t('tree.controls.fullscreen')}
+							onclick={ontogglefullscreen}
+							class="min-h-12 min-w-12 shadow-md"
 						>
-							<i class="bi bi-info-circle text-xl leading-none" aria-hidden="true"></i>
-							<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.legend')}</span>
+							<i class="bi bi-arrows-fullscreen text-xl leading-none" aria-hidden="true"></i>
 						</Button>
 					{/if}
+
+					<Button
+						variant={toolsOpen ? 'primary' : 'secondary'}
+						aria-expanded={toolsOpen}
+						aria-label={i18n.t('tree.controls.chartTools')}
+						title={i18n.t('tree.controls.chartTools')}
+						onclick={() => (toolsOpen = !toolsOpen)}
+						class="min-h-12 min-w-12 shadow-md"
+					>
+						<i
+							class="bi {toolsOpen ? 'bi-x-lg' : 'bi-sliders'} text-xl leading-none"
+							aria-hidden="true"
+						></i>
+					</Button>
 				</div>
+
+				{#if toolsOpen}
+					<div
+						role="toolbar"
+						aria-label={i18n.t('tree.controls.chartTools')}
+						class="flex flex-col gap-2 rounded-2xl border-2 border-brand-border bg-brand-card/95 p-2 shadow-lg backdrop-blur-xs"
+					>
+						<Button
+							variant="secondary"
+							title={i18n.t('tree.controls.zoomIn')}
+							onclick={zoomIn}
+							class="min-h-12 min-w-12 justify-start"
+						>
+							<i class="bi bi-zoom-in text-xl leading-none" aria-hidden="true"></i>
+							<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.zoomIn')}</span>
+						</Button>
+						<Button
+							variant="secondary"
+							title={i18n.t('tree.controls.zoomOut')}
+							onclick={zoomOut}
+							class="min-h-12 min-w-12 justify-start"
+						>
+							<i class="bi bi-zoom-out text-xl leading-none" aria-hidden="true"></i>
+							<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.zoomOut')}</span>
+						</Button>
+						<Button
+							variant="secondary"
+							title={i18n.t('tree.controls.center')}
+							onclick={centerMain}
+							class="min-h-12 min-w-12 justify-start"
+						>
+							<i class="bi bi-crosshair text-xl leading-none" aria-hidden="true"></i>
+							<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.center')}</span>
+						</Button>
+						<Button
+							variant="secondary"
+							title={i18n.t('tree.controls.fit')}
+							onclick={fitAll}
+							class="min-h-12 min-w-12 justify-start"
+						>
+							<i class="bi bi-aspect-ratio text-xl leading-none" aria-hidden="true"></i>
+							<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.fit')}</span>
+						</Button>
+						{#if ontogglelegend}
+							<Button
+								variant={legendOpen ? 'primary' : 'secondary'}
+								aria-expanded={legendOpen}
+								title={i18n.t('tree.controls.legend')}
+								onclick={ontogglelegend}
+								class="min-h-12 min-w-12 justify-start"
+							>
+								<i class="bi bi-info-circle text-xl leading-none" aria-hidden="true"></i>
+								<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.legend')}</span>
+							</Button>
+						{/if}
+					</div>
+				{/if}
 			{/if}
 		</div>
 
