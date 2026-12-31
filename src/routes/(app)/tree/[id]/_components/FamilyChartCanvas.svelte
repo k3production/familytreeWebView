@@ -1,25 +1,40 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import type { Chart } from 'family-chart';
+	import type { CardHtmlClass, Chart, TreeDatum } from 'family-chart';
 	import Alert from '#lib/components/ui/Alert.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { ProjectedFamilyTree } from '#lib/types/tree.js';
 	import { cn } from '#lib/utils/cn.js';
 	import { adaptTreeToFamilyChart, compareFamilyChartChildren } from '../family-chart-adapter.js';
+	import { pruneCollapsedHierarchy, type PrunableHierarchyNode } from '../tree-branches.js';
+	import type { ChartOrientation } from '../tree-state.svelte.js';
 	import {
 		formatGenerationLabel,
 		generationColorVar,
 		generationPatternClass,
 		partnershipKey
 	} from '../tree-visuals.js';
+	import TreeFindControl from './TreeFindControl.svelte';
 
 	interface Props {
 		tree: ProjectedFamilyTree;
 		focusPersonId?: string | null;
+		selectedPersonId?: string | null;
+		orientation?: ChartOrientation;
+		accordionMode?: boolean;
+		collapsedBranchIds?: ReadonlySet<string>;
+		collapsibleBranchIds?: ReadonlySet<string>;
+		descendantCountById?: ReadonlyMap<string, number>;
 		legendOpen?: boolean;
 		fullscreen?: boolean;
 		onselect: (personId: string) => void;
+		onjump?: (personId: string) => void;
+		ontogglebranch?: (personId: string) => void;
+		ontoggleaccordion?: () => void;
+		oncollapseall?: () => void;
+		onexpandall?: () => void;
+		ontoggleorientation?: () => void;
 		ontogglelegend?: () => void;
 		ontogglefullscreen?: () => void;
 	}
@@ -27,9 +42,21 @@
 	let {
 		tree,
 		focusPersonId = null,
+		selectedPersonId = null,
+		orientation = 'vertical',
+		accordionMode = false,
+		collapsedBranchIds = new Set<string>(),
+		collapsibleBranchIds = new Set<string>(),
+		descendantCountById = new Map<string, number>(),
 		legendOpen = false,
 		fullscreen = false,
 		onselect,
+		onjump,
+		ontogglebranch,
+		ontoggleaccordion,
+		oncollapseall,
+		onexpandall,
+		ontoggleorientation,
 		ontogglelegend,
 		ontogglefullscreen
 	}: Props = $props();
@@ -40,9 +67,17 @@
 	let loading = $state(true);
 	let loadError = $state(false);
 	let toolsOpen = $state(false);
+	let findOpen = $state(false);
 
 	interface FamilyChartHandlers {
 		manualZoom?: (opts: { amount: number; svg: SVGElement; transition_time: number }) => void;
+		cardToMiddle?: (opts: {
+			datum: TreeDatum;
+			svg: SVGElement;
+			svg_dim: DOMRect;
+			scale?: number;
+			transition_time: number;
+		}) => void;
 	}
 
 	interface LinkDatum {
@@ -52,10 +87,13 @@
 	}
 
 	let chartInstance: Chart | null = null;
+	let cardHtmlInstance: CardHtmlClass | null = null;
 	let resizeObserver: ResizeObserver | null = null;
 	let resizeFrame = 0;
 	let chartHandlers: FamilyChartHandlers | null = null;
 	let reducedMotion = false;
+	let appliedOrientation: ChartOrientation = 'vertical';
+	let appliedCollapsedKey = '';
 
 	interface CardTreeDatum {
 		data: {
@@ -64,6 +102,7 @@
 			main?: boolean;
 			to_add?: boolean;
 		};
+		is_ancestry?: boolean;
 		duplicate?: number;
 		spouse?: {
 			data?: {
@@ -78,8 +117,30 @@
 	}
 
 	const SVG_NS = 'http://www.w3.org/2000/svg';
-	const CARD_Y_SPACING = 135;
-	const ZONE_HALF_HEIGHT = CARD_Y_SPACING / 2;
+	const VERTICAL_CARD_X_SPACING = 230;
+	const VERTICAL_CARD_Y_SPACING = 135;
+	const HORIZONTAL_CARD_X_SPACING = 260;
+	const HORIZONTAL_CARD_Y_SPACING = 110;
+	const ZONE_HALF_HEIGHT = VERTICAL_CARD_Y_SPACING / 2;
+	const ZONE_HALF_WIDTH = HORIZONTAL_CARD_X_SPACING / 2;
+
+	const hasCollapsibleBranches = $derived(collapsibleBranchIds.size > 0);
+	const hasCollapsedBranches = $derived(collapsedBranchIds.size > 0);
+	const collapsedKey = $derived([...collapsedBranchIds].sort().join(','));
+
+	function applyOrientationToChart(chart: Chart, mode: ChartOrientation): void {
+		if (mode === 'horizontal') {
+			chart
+				.setOrientationHorizontal()
+				.setCardXSpacing(HORIZONTAL_CARD_X_SPACING)
+				.setCardYSpacing(HORIZONTAL_CARD_Y_SPACING);
+		} else {
+			chart
+				.setOrientationVertical()
+				.setCardXSpacing(VERTICAL_CARD_X_SPACING)
+				.setCardYSpacing(VERTICAL_CARD_Y_SPACING);
+		}
+	}
 
 	function renderZoneBands(container: HTMLElement): void {
 		const viewGroup = container.querySelector<SVGGElement>('svg g.view');
@@ -120,6 +181,90 @@
 		});
 
 		if (!Number.isFinite(minX) || !Number.isFinite(minY)) return;
+
+		if (orientation === 'horizontal') {
+			const hasAncestors = minX < -ZONE_HALF_WIDTH;
+			const hasDescendants = maxX > ZONE_HALF_WIDTH;
+			if (!hasAncestors && !hasDescendants) return;
+
+			const padX = 180;
+			const padY = 260;
+			const y = minY - padY;
+			const height = Math.max(maxY - minY + padY * 2, 900);
+			const labelY = minY - 80;
+
+			const addVerticalZone = (
+				xLeft: number,
+				xRight: number,
+				fillVar: string,
+				labelText: string | null,
+				labelX: number,
+				anchor: 'start' | 'end'
+			) => {
+				const rect = document.createElementNS(SVG_NS, 'rect');
+				rect.setAttribute('x', String(xLeft));
+				rect.setAttribute('y', String(y));
+				rect.setAttribute('width', String(Math.max(0, xRight - xLeft)));
+				rect.setAttribute('height', String(height));
+				rect.setAttribute('fill', fillVar);
+				zoneGroup.appendChild(rect);
+
+				if (labelText) {
+					const label = document.createElementNS(SVG_NS, 'text');
+					label.setAttribute('x', String(labelX));
+					label.setAttribute('y', String(labelY));
+					label.setAttribute('text-anchor', anchor);
+					label.setAttribute('class', 'tree-zone-label');
+					label.textContent = labelText;
+					zoneGroup.appendChild(label);
+				}
+			};
+
+			const addVerticalDivider = (xPos: number) => {
+				const line = document.createElementNS(SVG_NS, 'line');
+				line.setAttribute('x1', String(xPos));
+				line.setAttribute('x2', String(xPos));
+				line.setAttribute('y1', String(y));
+				line.setAttribute('y2', String(y + height));
+				line.setAttribute('class', 'tree-zone-divider');
+				zoneGroup.appendChild(line);
+			};
+
+			if (hasAncestors) {
+				addVerticalZone(
+					minX - padX,
+					-ZONE_HALF_WIDTH,
+					'var(--color-tree-zone-ancestors)',
+					i18n.t('tree.zone.ancestors'),
+					-ZONE_HALF_WIDTH - 16,
+					'end'
+				);
+			}
+
+			addVerticalZone(
+				-ZONE_HALF_WIDTH,
+				ZONE_HALF_WIDTH,
+				'var(--color-tree-zone-current)',
+				null,
+				0,
+				'start'
+			);
+
+			if (hasDescendants) {
+				addVerticalZone(
+					ZONE_HALF_WIDTH,
+					maxX + padX,
+					'var(--color-tree-zone-descendants)',
+					i18n.t('tree.zone.descendants'),
+					ZONE_HALF_WIDTH + 16,
+					'start'
+				);
+			}
+
+			if (hasAncestors) addVerticalDivider(-ZONE_HALF_WIDTH);
+			if (hasDescendants) addVerticalDivider(ZONE_HALF_WIDTH);
+			return;
+		}
 
 		const hasAncestors = minY < -ZONE_HALF_HEIGHT;
 		const hasDescendants = maxY > ZONE_HALF_HEIGHT;
@@ -192,6 +337,43 @@
 		if (hasDescendants) addDivider(ZONE_HALF_HEIGHT);
 	}
 
+	function clearPathHighlight(): void {
+		if (!containerEl) return;
+		containerEl.classList.remove('tree-path-active');
+		if (cardHtmlInstance && chartInstance) {
+			const mainDatum = chartInstance.store.getTreeMainDatum();
+			if (mainDatum) {
+				cardHtmlInstance.onLeavePathToMain(new Event('mouseleave'), mainDatum);
+			}
+		}
+	}
+
+	function applyPathHighlight(targetPersonId: string | null): void {
+		if (!containerEl || !chartInstance || !cardHtmlInstance) return;
+		clearPathHighlight();
+		if (!targetPersonId || targetPersonId === tree.rootPersonId) return;
+
+		const treeData = chartInstance.store.getTree()?.data ?? [];
+		const match =
+			treeData.find((item) => item.data.id === targetPersonId && !item.duplicate) ??
+			treeData.find((item) => item.data.id === targetPersonId);
+		if (!match) return;
+
+		containerEl.classList.add('tree-path-active');
+		cardHtmlInstance.onEnterPathToMain(new Event('mouseenter'), match);
+	}
+
+	function syncSelectedCardClass(): void {
+		if (!containerEl) return;
+		const cards = containerEl.querySelectorAll<HTMLElement>('.tree-card');
+		cards.forEach((card) => {
+			card.classList.toggle(
+				'tree-card-selected',
+				Boolean(selectedPersonId && card.dataset.personId === selectedPersonId)
+			);
+		});
+	}
+
 	function getTransitionMs(): number {
 		return reducedMotion ? 0 : 250;
 	}
@@ -230,18 +412,74 @@
 		});
 	}
 
+	export function panToPerson(personId: string): void {
+		if (!chartInstance || !chartHandlers?.cardToMiddle) return;
+		const treeData = chartInstance.store.getTree()?.data ?? [];
+		const match =
+			treeData.find((item) => item.data.id === personId && !item.duplicate) ??
+			treeData.find((item) => item.data.id === personId);
+		if (!match) return;
+
+		chartHandlers.cardToMiddle({
+			datum: match,
+			svg: chartInstance.svg,
+			svg_dim: chartInstance.svg.getBoundingClientRect(),
+			scale: 1,
+			transition_time: getTransitionMs()
+		});
+	}
+
+	function handleJump(personId: string): void {
+		if (onjump) {
+			onjump(personId);
+		} else {
+			onselect(personId);
+			panToPerson(personId);
+		}
+	}
+
 	$effect(() => {
 		// Re-render imperative SVG zone labels whenever the active language or focus mode changes.
 		void i18n.locale;
 		void focusPersonId;
+		void orientation;
 		if (!loading && containerEl) {
 			renderZoneBands(containerEl);
 		}
 	});
 
 	$effect(() => {
+		const nextOrientation = orientation;
+		if (loading || !chartInstance || nextOrientation === appliedOrientation) return;
+		appliedOrientation = nextOrientation;
+		applyOrientationToChart(chartInstance, nextOrientation);
+		chartInstance.updateTree({
+			tree_position: 'main_to_middle',
+			transition_time: getTransitionMs()
+		});
+	});
+
+	$effect(() => {
+		const nextCollapsedKey = collapsedKey;
+		if (loading || !chartInstance || nextCollapsedKey === appliedCollapsedKey) return;
+		appliedCollapsedKey = nextCollapsedKey;
+		chartInstance.updateTree({
+			tree_position: 'inherit',
+			transition_time: getTransitionMs()
+		});
+	});
+
+	$effect(() => {
+		const currentSelected = selectedPersonId;
+		if (loading || !containerEl) return;
+		syncSelectedCardClass();
+		applyPathHighlight(currentSelected);
+	});
+
+	$effect(() => {
 		if (!fullscreen || typeof document === 'undefined') return;
 		toolsOpen = false;
+		findOpen = false;
 		const previousOverflow = document.body.style.overflow;
 		document.body.style.overflow = 'hidden';
 		return () => {
@@ -266,15 +504,23 @@
 				const chart = f3
 					.createChart(containerEl, adapted.data)
 					.setTransitionTime(getTransitionMs())
-					.setCardXSpacing(230)
-					.setCardYSpacing(135)
-					.setOrientationVertical()
 					.setSingleParentEmptyCard(true, { label: '?' })
 					.setShowSiblingsOfMain(true)
 					.setSortChildrenFunction(compareFamilyChartChildren)
 					.setDuplicateBranchToggle(true)
 					.setAncestryDepth(tree.upDepth)
-					.setProgenyDepth(tree.downDepth);
+					.setProgenyDepth(tree.downDepth)
+					.setModifyTreeHierarchy((root, isAncestry) => {
+						pruneCollapsedHierarchy(
+							root as unknown as PrunableHierarchyNode,
+							isAncestry,
+							collapsedBranchIds
+						);
+					});
+
+				appliedOrientation = orientation;
+				appliedCollapsedKey = collapsedKey;
+				applyOrientationToChart(chart, orientation);
 
 				chart.setAfterUpdate(() => {
 					if (!containerEl) return;
@@ -295,9 +541,12 @@
 							}
 						}
 					});
+					syncSelectedCardClass();
+					applyPathHighlight(selectedPersonId);
 				});
 
 				const cardHtml = chart.setCardHtml();
+				cardHtmlInstance = cardHtml;
 				cardHtml
 					.setCardDim({ w: 200, h: 80 })
 					.setCardInnerHtmlCreator(() => '<div class="card-inner"></div>')
@@ -325,6 +574,8 @@
 						const isMain = !isPlaceholder && Boolean(d.data.main);
 						const isFocused =
 							!isPlaceholder && Boolean(focusPersonId && d.data.id === focusPersonId);
+						const isSelected =
+							!isPlaceholder && Boolean(selectedPersonId && d.data.id === selectedPersonId);
 						const isDuplicate = !isPlaceholder && Boolean(d.duplicate);
 
 						// Check if this card is rendered as an EX_SPOUSE partner
@@ -336,6 +587,7 @@
 						}
 
 						const root = document.createElement('div');
+						root.dataset.personId = d.data.id;
 						root.className = [
 							'tree-card',
 							rawSex === 'M'
@@ -344,7 +596,8 @@
 									? 'tree-card-female'
 									: 'tree-card-unknown',
 							isMain ? 'tree-card-main' : '',
-							isFocused ? 'tree-card-focused' : ''
+							isFocused ? 'tree-card-focused' : '',
+							isSelected ? 'tree-card-selected' : ''
 						]
 							.filter(Boolean)
 							.join(' ');
@@ -443,7 +696,57 @@
 						body.appendChild(icons);
 						root.appendChild(body);
 						cardEl.appendChild(root);
+
+						// Progressive-disclosure branch toggle: only on non-root descendant parents
+						const canToggleBranch =
+							!isPlaceholder &&
+							!d.is_ancestry &&
+							!d.spouse &&
+							!isDuplicate &&
+							Boolean(ontogglebranch) &&
+							collapsibleBranchIds.has(d.data.id);
+
+						if (canToggleBranch && ontogglebranch) {
+							const isCollapsed = collapsedBranchIds.has(d.data.id);
+							const count = descendantCountById.get(d.data.id) ?? 0;
+
+							const toggleBtn = document.createElement('button');
+							toggleBtn.type = 'button';
+							toggleBtn.className = [
+								'tree-branch-toggle',
+								orientation === 'horizontal'
+									? 'tree-branch-toggle-horizontal'
+									: 'tree-branch-toggle-vertical',
+								isCollapsed ? 'tree-branch-toggle-collapsed' : 'tree-branch-toggle-expanded'
+							].join(' ');
+							toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+							const actionLabel = isCollapsed
+								? `${i18n.t('tree.branch.expand')}: ${fullName} (${count} ${i18n.t('tree.branch.descendantsHidden')})`
+								: `${i18n.t('tree.branch.collapse')}: ${fullName}`;
+							toggleBtn.setAttribute('aria-label', actionLabel);
+							toggleBtn.setAttribute('title', actionLabel);
+							toggleBtn.textContent = isCollapsed ? `+${count}` : '−';
+							toggleBtn.addEventListener('click', (evt: MouseEvent) => {
+								evt.stopPropagation();
+								ontogglebranch(d.data.id);
+							});
+							toggleBtn.addEventListener('keydown', (evt: KeyboardEvent) => {
+								if (evt.key === 'Enter' || evt.key === ' ') {
+									evt.stopPropagation();
+								}
+							});
+							cardEl.appendChild(toggleBtn);
+						}
 					});
+
+				// Hover path-to-main highlight that restores selected person highlight on leave
+				cardHtml.onCardMouseenter = (_e: Event, d: TreeDatum) => {
+					if (d?.data?.to_add || !d?.data?.id) return;
+					applyPathHighlight(d.data.id);
+				};
+				cardHtml.onCardMouseleave = () => {
+					applyPathHighlight(selectedPersonId);
+				};
 
 				chart.updateMainId(adapted.mainId);
 				chart.updateTree({ initial: true, tree_position: 'main_to_middle' });
@@ -483,6 +786,7 @@
 		resizeObserver = null;
 		if (typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(resizeFrame);
 		chartInstance = null;
+		cardHtmlInstance = null;
 		chartHandlers = null;
 		if (containerEl) {
 			// eslint-disable-next-line svelte/no-dom-manipulating
@@ -513,7 +817,7 @@
 			</div>
 		{/if}
 
-		<!-- Top-right chart controls: only Exit Full Screen when in full-screen mode -->
+		<!-- Top-right chart controls: Find, Full Screen, and collapsible Chart Tools -->
 		<div class="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
 			{#if fullscreen}
 				{#if ontogglefullscreen}
@@ -530,6 +834,20 @@
 				{/if}
 			{:else}
 				<div class="flex items-center gap-2">
+					<Button
+						variant={findOpen ? 'primary' : 'secondary'}
+						aria-expanded={findOpen}
+						aria-label={i18n.t('tree.controls.findInTree')}
+						title={i18n.t('tree.controls.findInTree')}
+						onclick={() => {
+							findOpen = !findOpen;
+							if (findOpen) toolsOpen = false;
+						}}
+						class="min-h-12 min-w-12 shadow-md"
+					>
+						<i class="bi bi-search text-xl leading-none" aria-hidden="true"></i>
+					</Button>
+
 					{#if ontogglefullscreen}
 						<Button
 							variant="secondary"
@@ -547,7 +865,10 @@
 						aria-expanded={toolsOpen}
 						aria-label={i18n.t('tree.controls.chartTools')}
 						title={i18n.t('tree.controls.chartTools')}
-						onclick={() => (toolsOpen = !toolsOpen)}
+						onclick={() => {
+							toolsOpen = !toolsOpen;
+							if (toolsOpen) findOpen = false;
+						}}
 						class="min-h-12 min-w-12 shadow-md"
 					>
 						<i
@@ -556,6 +877,14 @@
 						></i>
 					</Button>
 				</div>
+
+				{#if findOpen}
+					<TreeFindControl
+						nodes={tree.nodes}
+						onclose={() => (findOpen = false)}
+						onjump={handleJump}
+					/>
+				{/if}
 
 				{#if toolsOpen}
 					<div
@@ -599,6 +928,68 @@
 							<i class="bi bi-aspect-ratio text-xl leading-none" aria-hidden="true"></i>
 							<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.fit')}</span>
 						</Button>
+						{#if ontoggleorientation}
+							<Button
+								variant="secondary"
+								title={orientation === 'vertical'
+									? i18n.t('tree.controls.orientationHorizontal')
+									: i18n.t('tree.controls.orientationVertical')}
+								onclick={ontoggleorientation}
+								class="min-h-12 min-w-12 justify-start"
+							>
+								<i
+									class="bi {orientation === 'vertical'
+										? 'bi-diagram-2'
+										: 'bi-diagram-3'} text-xl leading-none"
+									aria-hidden="true"
+								></i>
+								<span class="sr-only sm:not-sr-only">
+									{orientation === 'vertical'
+										? i18n.t('tree.controls.orientationHorizontal')
+										: i18n.t('tree.controls.orientationVertical')}
+								</span>
+							</Button>
+						{/if}
+						{#if hasCollapsibleBranches && ontoggleaccordion}
+							<Button
+								variant={accordionMode ? 'primary' : 'secondary'}
+								aria-pressed={accordionMode}
+								title={i18n.t('tree.controls.accordionMode')}
+								onclick={ontoggleaccordion}
+								class="min-h-12 min-w-12 justify-start"
+							>
+								<i class="bi bi-funnel text-xl leading-none" aria-hidden="true"></i>
+								<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.accordionMode')}</span>
+							</Button>
+						{/if}
+						{#if hasCollapsibleBranches && (oncollapseall || onexpandall)}
+							<Button
+								variant={hasCollapsedBranches ? 'outline-primary' : 'secondary'}
+								title={hasCollapsedBranches
+									? i18n.t('tree.controls.expandBranches')
+									: i18n.t('tree.controls.collapseBranches')}
+								onclick={() => {
+									if (hasCollapsedBranches) {
+										onexpandall?.();
+									} else {
+										oncollapseall?.();
+									}
+								}}
+								class="min-h-12 min-w-12 justify-start"
+							>
+								<i
+									class="bi {hasCollapsedBranches
+										? 'bi-arrows-angle-expand'
+										: 'bi-arrows-angle-contract'} text-xl leading-none"
+									aria-hidden="true"
+								></i>
+								<span class="sr-only sm:not-sr-only">
+									{hasCollapsedBranches
+										? i18n.t('tree.controls.expandBranches')
+										: i18n.t('tree.controls.collapseBranches')}
+								</span>
+							</Button>
+						{/if}
 						{#if ontogglelegend}
 							<Button
 								variant={legendOpen ? 'primary' : 'secondary'}
@@ -624,12 +1015,38 @@
 	.tree-chart-canvas :global(svg path.link) {
 		stroke: var(--color-brand-muted) !important;
 		stroke-width: 2.5px !important;
+		transition: opacity 150ms ease;
 	}
 
 	.tree-chart-canvas :global(svg path.link.tree-link-ex-spouse) {
 		stroke: var(--color-brand-error-border) !important;
 		stroke-dasharray: 8 5 !important;
 		stroke-width: 2.5px !important;
+	}
+
+	/* Path-to-main highlighting: emphasize active lineage path and gently dim surrounding branches */
+	.tree-chart-canvas.tree-path-active :global(svg path.link:not(.f3-path-to-main)) {
+		opacity: 0.35;
+	}
+
+	.tree-chart-canvas.tree-path-active :global(.card-inner:not(.f3-path-to-main)) {
+		opacity: 0.45;
+	}
+
+	.tree-chart-canvas :global(svg path.link.f3-path-to-main) {
+		stroke: var(--color-brand-primary) !important;
+		stroke-width: 4px !important;
+		opacity: 1 !important;
+	}
+
+	.tree-chart-canvas :global(.card-inner.f3-path-to-main) {
+		opacity: 1 !important;
+	}
+
+	.tree-chart-canvas :global(.card-inner.f3-path-to-main .tree-card) {
+		box-shadow:
+			0 0 0 3px var(--color-brand-primary),
+			0 4px 12px rgba(15, 23, 42, 0.18);
 	}
 
 	.tree-chart-canvas :global(.tree-zone-divider) {
@@ -648,9 +1065,11 @@
 
 	.tree-chart-canvas :global(.card-inner),
 	.tree-chart-canvas :global(.card-body-outline) {
+		position: relative;
 		background: transparent !important;
 		box-shadow: none !important;
 		border: none !important;
+		transition: opacity 150ms ease;
 	}
 
 	.tree-chart-canvas :global(.tree-card) {
@@ -773,5 +1192,83 @@
 
 	.tree-chart-canvas :global(.tree-icon-focused) {
 		color: var(--color-brand-primary);
+	}
+
+	/* Progressive-disclosure branch collapse/expand pill on card connector edge */
+	.tree-chart-canvas :global(.tree-branch-toggle) {
+		position: absolute;
+		z-index: 5;
+		min-width: 28px;
+		height: 26px;
+		padding: 0 7px;
+		border-radius: 9999px;
+		border: 2px solid var(--color-brand-border);
+		background: var(--color-brand-card);
+		color: var(--color-brand-ink);
+		font-size: 13px;
+		font-weight: 800;
+		line-height: 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		cursor: pointer;
+		box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+		transition:
+			opacity 150ms ease,
+			transform 150ms ease;
+	}
+
+	/* Generous 44x44px invisible touch hit area without bloating the visual badge */
+	.tree-chart-canvas :global(.tree-branch-toggle::after) {
+		content: '';
+		position: absolute;
+		inset: -10px;
+	}
+
+	.tree-chart-canvas :global(.tree-branch-toggle-vertical) {
+		left: 50%;
+		bottom: -14px;
+		transform: translateX(-50%);
+	}
+
+	.tree-chart-canvas :global(.tree-branch-toggle-horizontal) {
+		top: 50%;
+		right: -16px;
+		transform: translateY(-50%);
+	}
+
+	/* Expanded state stays hidden at rest so cards remain clutter-free */
+	.tree-chart-canvas :global(.tree-branch-toggle-expanded) {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.tree-chart-canvas :global(.card-inner:hover .tree-branch-toggle-expanded),
+	.tree-chart-canvas :global(.card-inner:focus-within .tree-branch-toggle-expanded),
+	.tree-chart-canvas :global(.tree-card-selected ~ .tree-branch-toggle-expanded) {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
+	/* Collapsed state always shows a crisp +N badge */
+	.tree-chart-canvas :global(.tree-branch-toggle-collapsed) {
+		opacity: 1;
+		pointer-events: auto;
+		background: var(--color-brand-primary);
+		border-color: var(--color-brand-primary);
+		color: #ffffff;
+	}
+
+	.tree-chart-canvas :global(.tree-branch-toggle:focus-visible) {
+		outline: 4px solid var(--color-brand-primary);
+		outline-offset: 2px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.tree-chart-canvas :global(svg path.link),
+		.tree-chart-canvas :global(.card-inner),
+		.tree-chart-canvas :global(.tree-branch-toggle) {
+			transition: none;
+		}
 	}
 </style>

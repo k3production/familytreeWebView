@@ -5,11 +5,13 @@
 
 	interface Props {
 		state: SearchPersonState;
+		hasAnyFamily?: boolean;
+		canCreateFamily?: boolean;
 	}
 
-	let { state: pageState }: Props = $props();
+	let { state: pageState, hasAnyFamily = true, canCreateFamily = false }: Props = $props();
 
 	setI18nContext(() => 'en');
 </script>
 
-<SearchPersonView state={pageState} />
+<SearchPersonView state={pageState} {hasAnyFamily} {canCreateFamily} />

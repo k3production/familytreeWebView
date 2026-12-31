@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import Alert from '#lib/components/ui/Alert.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
-	import { inputClasses } from '#lib/components/ui/styles.js';
+	import { inputClasses, linkButtonClasses } from '#lib/components/ui/styles.js';
 	import type { TranslationKey } from '#lib/i18n/messages.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { PageProps } from './$types';
 	import FamTreeFileField from './_components/FamTreeFileField.svelte';
+	import ImportConfirmModal from './_components/ImportConfirmModal.svelte';
 	import ImportResultCard from './_components/ImportResultCard.svelte';
 	import { ImportPageState } from './import-state.svelte.js';
 	import { IMPORT_TYPE_OPTIONS, type ProjectedImportResult } from './importTypes.js';
@@ -15,10 +17,17 @@
 
 	const i18n = getI18nContext();
 	const pageState = new ImportPageState();
+	let formEl = $state<HTMLFormElement | null>(null);
 
 	const hasActiveFamily = $derived(data.activeFamilyId !== null);
+	const hasAnyFamily = $derived((data.availableFamilies?.length ?? 0) > 0);
 	const isFormDisabled = $derived(pageState.submitting || !hasActiveFamily);
 	const canSubmitImport = $derived(pageState.canSubmit(hasActiveFamily));
+
+	function handleConfirmImport(): void {
+		pageState.closeConfirmModal();
+		formEl?.requestSubmit();
+	}
 
 	const displayedResult = $derived<ProjectedImportResult | null>(
 		pageState.importResult ?? (form?.success && 'result' in form ? (form.result ?? null) : null)
@@ -47,7 +56,22 @@
 
 	{#if !hasActiveFamily}
 		<Alert icon="bi-exclamation-triangle-fill">
-			<p>{i18n.t('import.familyRequiredNotice')}</p>
+			{#if !hasAnyFamily}
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<p>{i18n.t('common.noFamilyCreatedNotice')}</p>
+					{#if data.isGlobalAdmin}
+						<a
+							href={resolve('/(app)/settings/families')}
+							class={linkButtonClasses({ variant: 'outline-primary', class: 'px-4 py-2' })}
+						>
+							<i class="bi bi-houses text-lg leading-none" aria-hidden="true"></i>
+							<span>{i18n.t('common.goToFamilies')}</span>
+						</a>
+					{/if}
+				</div>
+			{:else}
+				<p>{i18n.t('import.familyRequiredNotice')}</p>
+			{/if}
 		</Alert>
 	{/if}
 
@@ -65,11 +89,13 @@
 		>
 			<h2 class="text-xl font-bold">{i18n.t('import.result.failureTitle')}</h2>
 			<p class="mt-1 text-base leading-relaxed font-medium">{i18n.t(displayedErrorKey)}</p>
+			<p class="mt-2 text-base leading-relaxed">{i18n.t('import.result.failureRollbackNote')}</p>
 		</Alert>
 	{/if}
 
 	<!-- Import Form -->
 	<form
+		bind:this={formEl}
 		method="POST"
 		enctype="multipart/form-data"
 		use:enhance={pageState.handleImportEnhance}
@@ -162,9 +188,10 @@
 		<!-- Submit Button -->
 		<div class="flex justify-center pt-2">
 			<Button
-				type="submit"
+				type="button"
 				size="lg"
 				disabled={!canSubmitImport}
+				onclick={() => pageState.openConfirmModal(hasActiveFamily)}
 				class="w-full min-w-44 gap-2.5 px-6 sm:w-auto"
 			>
 				<i
@@ -180,3 +207,10 @@
 		</div>
 	</form>
 </section>
+
+<ImportConfirmModal
+	open={pageState.confirmModalOpen}
+	submitting={pageState.submitting}
+	oncancel={pageState.closeConfirmModal}
+	onconfirm={handleConfirmImport}
+/>

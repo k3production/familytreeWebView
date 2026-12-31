@@ -13,11 +13,24 @@
 	interface Props {
 		person: ProjectedTreeNode;
 		isRoot: boolean;
+		canCollapseBranch?: boolean;
+		isBranchCollapsed?: boolean;
+		descendantCount?: number;
 		onclose: () => void;
 		oncenter: (personId: string) => void;
+		ontogglebranch?: (personId: string) => void;
 	}
 
-	let { person, isRoot, onclose, oncenter }: Props = $props();
+	let {
+		person,
+		isRoot,
+		canCollapseBranch = false,
+		isBranchCollapsed = false,
+		descendantCount = 0,
+		onclose,
+		oncenter,
+		ontogglebranch
+	}: Props = $props();
 
 	const i18n = getI18nContext();
 
@@ -118,6 +131,27 @@
 			<Button size="lg" onclick={() => oncenter(person.id)} class="w-full">
 				<i class="bi bi-crosshair text-lg leading-none" aria-hidden="true"></i>
 				<span>{i18n.t('tree.panel.centerHere')}</span>
+			</Button>
+		{/if}
+
+		{#if canCollapseBranch && ontogglebranch}
+			<Button
+				variant="outline-primary"
+				size="lg"
+				onclick={() => ontogglebranch(person.id)}
+				class="w-full"
+			>
+				<i
+					class="bi {isBranchCollapsed
+						? 'bi-arrows-angle-expand'
+						: 'bi-arrows-angle-contract'} text-lg leading-none"
+					aria-hidden="true"
+				></i>
+				<span>
+					{isBranchCollapsed
+						? `${i18n.t('tree.panel.expandBranch')} (+${descendantCount})`
+						: i18n.t('tree.panel.collapseBranch')}
+				</span>
 			</Button>
 		{/if}
 

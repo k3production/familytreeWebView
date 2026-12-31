@@ -1,16 +1,19 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import Alert from '#lib/components/ui/Alert.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
-	import { inputClasses } from '#lib/components/ui/styles.js';
+	import { inputClasses, linkButtonClasses } from '#lib/components/ui/styles.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import { formatPersonDisambiguation } from '../../add/validation.js';
 	import type { SearchPersonState } from '../search-person-state.svelte.js';
 
 	interface Props {
 		state: SearchPersonState;
+		hasAnyFamily?: boolean;
+		canCreateFamily?: boolean;
 	}
 
-	let { state: pageState }: Props = $props();
+	let { state: pageState, hasAnyFamily = true, canCreateFamily = false }: Props = $props();
 
 	const i18n = getI18nContext();
 
@@ -40,7 +43,22 @@
 
 	{#if !pageState.hasActiveFamily}
 		<Alert icon="bi-exclamation-triangle-fill">
-			<p>{i18n.t('people.search.familyRequiredNotice')}</p>
+			{#if !hasAnyFamily}
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<p>{i18n.t('common.noFamilyCreatedNotice')}</p>
+					{#if canCreateFamily}
+						<a
+							href={resolve('/(app)/settings/families')}
+							class={linkButtonClasses({ variant: 'outline-primary', class: 'px-4 py-2' })}
+						>
+							<i class="bi bi-houses text-lg leading-none" aria-hidden="true"></i>
+							<span>{i18n.t('common.goToFamilies')}</span>
+						</a>
+					{/if}
+				</div>
+			{:else}
+				<p>{i18n.t('people.search.familyRequiredNotice')}</p>
+			{/if}
 		</Alert>
 	{/if}
 

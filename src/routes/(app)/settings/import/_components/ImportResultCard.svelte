@@ -90,6 +90,13 @@
 		</div>
 	</dl>
 
+	<p
+		class="rounded-xl border border-brand-border bg-brand-surface px-4 py-3 text-base leading-relaxed text-brand-ink"
+	>
+		<i class="bi bi-info-circle-fill mr-2 text-brand-primary" aria-hidden="true"></i>
+		{i18n.t('import.result.relinkUsersNote')}
+	</p>
+
 	{#if result.warnings.length > 0}
 		<div class="rounded-xl border-2 border-brand-border bg-brand-surface p-4">
 			<h3 class="text-base font-bold text-brand-ink">

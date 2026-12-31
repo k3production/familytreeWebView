@@ -25,6 +25,7 @@ export class ImportPageState {
 	namInputEl = $state<HTMLInputElement | null>(null);
 
 	submitting = $state(false);
+	confirmModalOpen = $state(false);
 	importResult = $state<ProjectedImportResult | null>(null);
 	importErrorKey = $state<TranslationKey | null>(null);
 
@@ -116,7 +117,18 @@ export class ImportPageState {
 		this.importErrorKey = null;
 	};
 
+	openConfirmModal = (hasActiveFamily: boolean): void => {
+		if (!this.canSubmit(hasActiveFamily)) return;
+		this.confirmModalOpen = true;
+	};
+
+	closeConfirmModal = (): void => {
+		if (this.submitting) return;
+		this.confirmModalOpen = false;
+	};
+
 	handleImportEnhance: SubmitFunction = () => {
+		this.confirmModalOpen = false;
 		this.submitting = true;
 		this.importResult = null;
 		this.importErrorKey = null;

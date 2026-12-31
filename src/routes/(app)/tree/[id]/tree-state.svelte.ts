@@ -10,10 +10,16 @@ import {
 	computeTopAncestorBranches,
 	type TopAncestorBranch
 } from './top-ancestors.js';
+import {
+	computeAccordionCollapsedIds,
+	computeDescendantBranchInfo,
+	getSiblingCollapsibleIds
+} from './tree-branches.js';
 import { computeLineageInfo, type LineageSpouseEntry } from './tree-lineage.js';
 import { partnershipKey } from './tree-visuals.js';
 
-export type TreeViewMode = 'chart' | 'list';
+export type TreeViewMode = 'chart' | 'fan' | 'list';
+export type ChartOrientation = 'vertical' | 'horizontal';
 
 export interface PartnerChildrenGroup {
 	key: string;
@@ -53,6 +59,9 @@ export class TreePageState {
 	private readonly onOpenProfile: (personId: string) => void;
 
 	viewMode = $state<TreeViewMode>('chart');
+	chartOrientation = $state<ChartOrientation>('vertical');
+	accordionMode = $state(false);
+	collapsedBranchIds = new SvelteSet<string>();
 	selectedPersonId = $state<string | null>(null);
 	legendOpen = $state(false);
 	chartFullscreen = $state(false);
@@ -86,6 +95,12 @@ export class TreePageState {
 	focusNode = $derived(this.focusPersonId ? (this.nodeById.get(this.focusPersonId) ?? null) : null);
 
 	topAncestorBranches = $derived.by(() => computeTopAncestorBranches(this.tree));
+
+	branchInfo = $derived.by(() => computeDescendantBranchInfo(this.tree));
+
+	hasCollapsibleBranches = $derived(this.branchInfo.collapsibleIds.size > 0);
+
+	hasCollapsedBranches = $derived(this.collapsedBranchIds.size > 0);
 
 	selectedPerson = $derived(
 		this.selectedPersonId ? (this.nodeById.get(this.selectedPersonId) ?? null) : null
@@ -280,8 +295,35 @@ export class TreePageState {
 
 	setViewMode = (mode: TreeViewMode): void => {
 		this.viewMode = mode;
-		if (mode !== 'chart') {
+		if (mode === 'list') {
 			this.chartFullscreen = false;
+		}
+	};
+
+	applyFullFamilyViewportDefault = (isLargeViewport: boolean): void => {
+		if (!this.focusPersonId) return;
+		if (isLargeViewport) {
+			this.viewMode = 'fan';
+			this.accordionMode = false;
+			return;
+		}
+		this.viewMode = 'chart';
+		this.accordionMode = true;
+		this.collapsedBranchIds.clear();
+		for (const id of computeAccordionCollapsedIds(this.branchInfo, this.focusPersonId)) {
+			this.collapsedBranchIds.add(id);
+		}
+	};
+
+	toggleAccordionMode = (): void => {
+		const next = !this.accordionMode;
+		this.accordionMode = next;
+		if (next) {
+			const keepTarget = this.selectedPersonId ?? this.focusPersonId;
+			this.collapsedBranchIds.clear();
+			for (const id of computeAccordionCollapsedIds(this.branchInfo, keepTarget)) {
+				this.collapsedBranchIds.add(id);
+			}
 		}
 	};
 
@@ -291,6 +333,78 @@ export class TreePageState {
 
 	toggleChartFullscreen = (): void => {
 		this.chartFullscreen = !this.chartFullscreen;
+	};
+
+	toggleChartOrientation = (): void => {
+		this.chartOrientation = this.chartOrientation === 'vertical' ? 'horizontal' : 'vertical';
+	};
+
+	isBranchCollapsible(personId: string): boolean {
+		return this.branchInfo.collapsibleIds.has(personId);
+	}
+
+	isBranchCollapsed(personId: string): boolean {
+		return this.collapsedBranchIds.has(personId);
+	}
+
+	getDescendantCount(personId: string): number {
+		return this.branchInfo.descendantCountById.get(personId) ?? 0;
+	}
+
+	toggleBranchCollapse = (personId: string): void => {
+		if (!this.branchInfo.collapsibleIds.has(personId)) return;
+		if (this.collapsedBranchIds.has(personId)) {
+			this.collapsedBranchIds.delete(personId);
+			if (this.accordionMode) {
+				for (const siblingId of getSiblingCollapsibleIds(this.tree, this.branchInfo, personId)) {
+					this.collapsedBranchIds.add(siblingId);
+				}
+			}
+		} else {
+			this.collapsedBranchIds.add(personId);
+		}
+	};
+
+	collapseAllBranches = (): void => {
+		for (const id of this.branchInfo.collapsibleIds) {
+			this.collapsedBranchIds.add(id);
+		}
+	};
+
+	expandAllBranches = (): void => {
+		this.accordionMode = false;
+		this.collapsedBranchIds.clear();
+	};
+
+	expandToPerson = (personId: string): boolean => {
+		if (this.accordionMode) {
+			const nextCollapsed = computeAccordionCollapsedIds(this.branchInfo, personId);
+			let changed = nextCollapsed.size !== this.collapsedBranchIds.size;
+			if (!changed) {
+				for (const id of nextCollapsed) {
+					if (!this.collapsedBranchIds.has(id)) {
+						changed = true;
+						break;
+					}
+				}
+			}
+			if (changed) {
+				this.collapsedBranchIds.clear();
+				for (const id of nextCollapsed) {
+					this.collapsedBranchIds.add(id);
+				}
+			}
+			return changed;
+		}
+		const ancestors = this.branchInfo.ancestorsToExpandById.get(personId);
+		if (!ancestors || ancestors.size === 0) return false;
+		let changed = false;
+		for (const ancId of ancestors) {
+			if (this.collapsedBranchIds.delete(ancId)) {
+				changed = true;
+			}
+		}
+		return changed;
 	};
 
 	centerOnPerson = (personId: string): void => {

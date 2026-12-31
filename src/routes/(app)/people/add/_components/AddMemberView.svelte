@@ -16,9 +16,17 @@
 		state: AddMemberState;
 		debounceMs?: number;
 		canManageUsers?: boolean;
+		hasAnyFamily?: boolean;
+		canCreateFamily?: boolean;
 	}
 
-	let { state: pageState, debounceMs = 250, canManageUsers = false }: Props = $props();
+	let {
+		state: pageState,
+		debounceMs = 250,
+		canManageUsers = false,
+		hasAnyFamily = true,
+		canCreateFamily = false
+	}: Props = $props();
 
 	const i18n = getI18nContext();
 
@@ -52,7 +60,22 @@
 
 	{#if !pageState.hasActiveFamily}
 		<Alert icon="bi-exclamation-triangle-fill">
-			<p>{i18n.t('people.add.familyRequiredNotice')}</p>
+			{#if !hasAnyFamily}
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<p>{i18n.t('common.noFamilyCreatedNotice')}</p>
+					{#if canCreateFamily}
+						<a
+							href={resolve('/(app)/settings/families')}
+							class={linkButtonClasses({ variant: 'outline-primary', class: 'px-4 py-2' })}
+						>
+							<i class="bi bi-houses text-lg leading-none" aria-hidden="true"></i>
+							<span>{i18n.t('common.goToFamilies')}</span>
+						</a>
+					{/if}
+				</div>
+			{:else}
+				<p>{i18n.t('people.add.familyRequiredNotice')}</p>
+			{/if}
 		</Alert>
 	{/if}
 

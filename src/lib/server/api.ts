@@ -342,16 +342,28 @@ export interface FamTreeImportFiles {
 	namFile: File;
 }
 
+export interface FamTreeImportOptions {
+	resetBeforeImport?: boolean;
+}
+
 export async function importFamTree(
 	token: string,
-	files: FamTreeImportFiles
+	files: FamTreeImportFiles,
+	options?: FamTreeImportOptions
 ): Promise<ImportResultResponse> {
 	const formData = new FormData();
 	formData.set('genFile', files.genFile, files.genFile.name);
 	formData.set('datFile', files.datFile, files.datFile.name);
 	formData.set('namFile', files.namFile, files.namFile.name);
 
-	return apiRequest<ImportResultResponse>('/imports/famtree', {
+	const params = new URLSearchParams();
+	if (options?.resetBeforeImport !== undefined) {
+		params.set('resetBeforeImport', String(options.resetBeforeImport));
+	}
+	const query = params.toString();
+	const path = query ? `/imports/famtree?${query}` : '/imports/famtree';
+
+	return apiRequest<ImportResultResponse>(path, {
 		method: 'POST',
 		body: formData,
 		token,

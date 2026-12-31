@@ -137,4 +137,34 @@ describe('SearchPersonView component flows', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /Add Family Member/i }));
 		expect(onAddPerson).toHaveBeenCalledTimes(1);
 	});
+
+	it('shows create-family warning when no families exist yet vs select-family warning when families exist', () => {
+		const noFamilyState = new SearchPersonState({
+			api: createMockApi(),
+			hasActiveFamily: false
+		});
+
+		const { unmount } = render(SearchPersonTestHost, {
+			state: noFamilyState,
+			hasAnyFamily: false,
+			canCreateFamily: true
+		});
+
+		expect(screen.getByText('No family found. Please create a family first.')).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /Create Family/i })).toHaveAttribute(
+			'href',
+			'/settings/families'
+		);
+		unmount();
+
+		render(SearchPersonTestHost, {
+			state: noFamilyState,
+			hasAnyFamily: true,
+			canCreateFamily: true
+		});
+
+		expect(
+			screen.getByText(/Please select an active family from the sidebar/i)
+		).toBeInTheDocument();
+	});
 });

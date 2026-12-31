@@ -60,6 +60,16 @@
 			<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.viewChart')}</span>
 		</Button>
 		<Button
+			variant={pageState.viewMode === 'fan' ? 'primary' : 'secondary'}
+			aria-pressed={pageState.viewMode === 'fan'}
+			title={i18n.t('tree.controls.viewFan')}
+			onclick={() => pageState.setViewMode('fan')}
+			class="min-h-12 min-w-12"
+		>
+			<i class="bi bi-bullseye text-xl leading-none" aria-hidden="true"></i>
+			<span class="sr-only sm:not-sr-only">{i18n.t('tree.controls.viewFan')}</span>
+		</Button>
+		<Button
 			variant={pageState.viewMode === 'list' ? 'primary' : 'secondary'}
 			aria-pressed={pageState.viewMode === 'list'}
 			title={i18n.t('tree.controls.viewList')}

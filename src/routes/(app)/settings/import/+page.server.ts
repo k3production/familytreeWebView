@@ -217,7 +217,7 @@ async function executeFamTreeImport(formData: FormData, token: string, cookies: 
 	}
 
 	try {
-		const response = await importFamTree(token, validation.files);
+		const response = await importFamTree(token, validation.files, { resetBeforeImport: true });
 		return {
 			success: true as const,
 			importType: 'famtree' as const,

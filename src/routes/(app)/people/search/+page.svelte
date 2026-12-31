@@ -32,4 +32,8 @@
 	<title>{i18n.t('people.search.heading')} - {i18n.t('app.title')}</title>
 </svelte:head>
 
-<SearchPersonView state={pageState} />
+<SearchPersonView
+	state={pageState}
+	hasAnyFamily={data.availableFamilies.length > 0}
+	canCreateFamily={data.isGlobalAdmin}
+/>

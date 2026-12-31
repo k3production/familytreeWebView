@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { onMount, tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { linkButtonClasses } from '#lib/components/ui/styles.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { TreePageState } from '../tree-state.svelte.js';
 	import FamilyChartCanvas from './FamilyChartCanvas.svelte';
+	import FanChartCanvas from './FanChartCanvas.svelte';
 	import GenerationLegend from './GenerationLegend.svelte';
 	import PersonQuickPanel from './PersonQuickPanel.svelte';
 	import TreeControls from './TreeControls.svelte';
@@ -17,6 +19,33 @@
 	let { state: pageState }: Props = $props();
 
 	const i18n = getI18nContext();
+
+	interface ChartCanvasHandle {
+		panToPerson: (personId: string) => void;
+	}
+
+	let chartCanvas = $state<ChartCanvasHandle | null>(null);
+	let fanCanvas = $state<ChartCanvasHandle | null>(null);
+
+	onMount(() => {
+		if (!pageState.focusPersonId || typeof window === 'undefined') return;
+		const isLargeViewport = window.matchMedia('(min-width: 768px) and (min-height: 500px)').matches;
+		pageState.applyFullFamilyViewportDefault(isLargeViewport);
+	});
+
+	async function handleJumpToPerson(personId: string): Promise<void> {
+		if (pageState.viewMode === 'fan') {
+			pageState.selectPerson(personId);
+			fanCanvas?.panToPerson(personId);
+			return;
+		}
+		const expanded = pageState.expandToPerson(personId);
+		pageState.selectPerson(personId);
+		if (expanded) {
+			await tick();
+		}
+		chartCanvas?.panToPerson(personId);
+	}
 
 	function handleWindowKeydown(event: KeyboardEvent): void {
 		if (event.key !== 'Escape') return;
@@ -88,36 +117,77 @@
 		/>
 	{/if}
 
-	{#if pageState.viewMode === 'chart'}
+	{#if pageState.viewMode === 'chart' || pageState.viewMode === 'fan'}
 		<div class="flex flex-col gap-4 lg:flex-row lg:items-stretch">
-			<FamilyChartCanvas
-				tree={pageState.tree}
-				focusPersonId={pageState.focusPersonId}
-				legendOpen={pageState.legendOpen}
-				fullscreen={pageState.chartFullscreen}
-				onselect={pageState.selectPerson}
-				ontogglelegend={pageState.toggleLegend}
-				ontogglefullscreen={pageState.toggleChartFullscreen}
-			/>
+			{#if pageState.viewMode === 'fan'}
+				<FanChartCanvas
+					bind:this={fanCanvas}
+					tree={pageState.tree}
+					focusPersonId={pageState.focusPersonId}
+					selectedPersonId={pageState.selectedPersonId}
+					legendOpen={pageState.legendOpen}
+					fullscreen={pageState.chartFullscreen}
+					onselect={pageState.selectPerson}
+					onjump={handleJumpToPerson}
+					ontogglelegend={pageState.toggleLegend}
+					ontogglefullscreen={pageState.toggleChartFullscreen}
+				/>
+			{:else}
+				<FamilyChartCanvas
+					bind:this={chartCanvas}
+					tree={pageState.tree}
+					focusPersonId={pageState.focusPersonId}
+					selectedPersonId={pageState.selectedPersonId}
+					orientation={pageState.chartOrientation}
+					accordionMode={pageState.accordionMode}
+					collapsedBranchIds={pageState.collapsedBranchIds}
+					collapsibleBranchIds={pageState.branchInfo.collapsibleIds}
+					descendantCountById={pageState.branchInfo.descendantCountById}
+					legendOpen={pageState.legendOpen}
+					fullscreen={pageState.chartFullscreen}
+					onselect={pageState.selectPerson}
+					onjump={handleJumpToPerson}
+					ontogglebranch={pageState.toggleBranchCollapse}
+					ontoggleaccordion={pageState.toggleAccordionMode}
+					oncollapseall={pageState.collapseAllBranches}
+					onexpandall={pageState.expandAllBranches}
+					ontoggleorientation={pageState.toggleChartOrientation}
+					ontogglelegend={pageState.toggleLegend}
+					ontogglefullscreen={pageState.toggleChartFullscreen}
+				/>
+			{/if}
 
 			{#if pageState.selectedPerson}
+				{@const selectedId = pageState.selectedPerson.id}
+				{@const canCollapse =
+					pageState.viewMode === 'chart' && pageState.isBranchCollapsible(selectedId)}
+				{@const isCollapsed = pageState.isBranchCollapsed(selectedId)}
+				{@const descendantCount = pageState.getDescendantCount(selectedId)}
 				{#if pageState.chartFullscreen}
 					<div
 						class="fixed inset-x-3 bottom-3 z-60 max-h-[75dvh] overflow-y-auto sm:right-4 sm:bottom-4 sm:left-auto sm:w-96"
 					>
 						<PersonQuickPanel
 							person={pageState.selectedPerson}
-							isRoot={pageState.selectedPerson.id === pageState.tree.rootPersonId}
+							isRoot={selectedId === pageState.tree.rootPersonId}
+							canCollapseBranch={canCollapse}
+							isBranchCollapsed={isCollapsed}
+							{descendantCount}
 							onclose={pageState.closePanel}
 							oncenter={pageState.centerOnPerson}
+							ontogglebranch={pageState.toggleBranchCollapse}
 						/>
 					</div>
 				{:else}
 					<PersonQuickPanel
 						person={pageState.selectedPerson}
-						isRoot={pageState.selectedPerson.id === pageState.tree.rootPersonId}
+						isRoot={selectedId === pageState.tree.rootPersonId}
+						canCollapseBranch={canCollapse}
+						isBranchCollapsed={isCollapsed}
+						{descendantCount}
 						onclose={pageState.closePanel}
 						oncenter={pageState.centerOnPerson}
+						ontogglebranch={pageState.toggleBranchCollapse}
 					/>
 				{/if}
 			{/if}
