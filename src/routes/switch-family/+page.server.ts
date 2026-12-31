@@ -1,21 +1,12 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { ApiError, switchFamily } from '#lib/server/api.js';
-import { clearAuthCookie, revokeToken, setAuthCookie } from '#lib/server/auth.js';
+import { clearAuthCookie, parseJwtUser, revokeToken, setAuthCookie } from '#lib/server/auth.js';
+import type { SessionUser } from '#lib/types/api.js';
 import type { Actions, PageServerLoad } from './$types';
+import { resolvePostSwitchRedirectPath, sanitizeRedirectPath } from './redirect-target.js';
 
 const GLOBAL_SELECTION_VALUE = 'global';
 const POSITIVE_INT_PATTERN = /^[1-9]\d*$/;
-
-function sanitizeRedirectPath(raw: FormDataEntryValue | null): string {
-	if (typeof raw !== 'string') {
-		return '/';
-	}
-	const trimmed = raw.trim();
-	if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/login')) {
-		return '/';
-	}
-	return trimmed;
-}
 
 export const load: PageServerLoad = ({ locals }) => {
 	redirect(303, locals.user ? '/' : '/login');
@@ -49,6 +40,7 @@ export const actions: Actions = {
 			redirect(303, redirectTo);
 		}
 
+		let nextUser: SessionUser | null;
 		try {
 			const switched = await switchFamily(locals.token, { familyId: targetFamilyId });
 
@@ -56,6 +48,7 @@ export const actions: Actions = {
 				return fail(502, { errorKey: 'login.error.switchFamilyFailed' as const });
 			}
 
+			nextUser = parseJwtUser(switched.accessToken);
 			revokeToken(locals.token);
 			setAuthCookie(cookies, switched.accessToken, switched.expiresIn);
 		} catch (err) {
@@ -68,6 +61,6 @@ export const actions: Actions = {
 			return fail(503, { errorKey: 'login.error.switchFamilyFailed' as const });
 		}
 
-		redirect(303, redirectTo);
+		redirect(303, resolvePostSwitchRedirectPath(redirectTo, nextUser));
 	}
 };
