@@ -18,6 +18,10 @@
 
 	let showPassword = $state(false);
 	let submitting = $state(false);
+	let userTypedUsername = $state<string | null>(null);
+	let password = $state('');
+
+	const username = $derived(userTypedUsername ?? submittedUsername);
 
 	const mailtoQuery = $derived.by(() => {
 		const subject = encodeURIComponent(i18n.t('login.mailtoSubject'));
@@ -48,7 +52,7 @@
 		submitting = true;
 		return async ({ update }) => {
 			submitting = false;
-			await update();
+			await update({ reset: false });
 		};
 	}}
 	class="flex flex-col gap-5"
@@ -61,7 +65,10 @@
 			id="username"
 			name="username"
 			type="text"
-			value={submittedUsername}
+			value={username}
+			oninput={(event) => {
+				userTypedUsername = event.currentTarget.value;
+			}}
 			autocomplete="username"
 			required
 			disabled={submitting}
@@ -79,6 +86,7 @@
 				id="password"
 				name="password"
 				type={showPassword ? 'text' : 'password'}
+				bind:value={password}
 				autocomplete="current-password"
 				required
 				disabled={submitting}

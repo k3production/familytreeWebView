@@ -3,6 +3,7 @@
 	import TextSizeSwitcher from '#lib/components/ui/TextSizeSwitcher.svelte';
 	import type { TranslationKey } from '#lib/i18n/messages.js';
 	import type { PageProps } from './$types';
+	import ChangePasswordForm from './_components/ChangePasswordForm.svelte';
 	import FamilySelectionForm from './_components/FamilySelectionForm.svelte';
 	import LoginForm from './_components/LoginForm.svelte';
 
@@ -41,7 +42,9 @@
 			<LanguageSwitcher />
 		</div>
 
-		{#if data.pendingFamilySelection}
+		{#if data.pendingPasswordChange}
+			<ChangePasswordForm pending={data.pendingPasswordChange} {activeErrorKey} />
+		{:else if data.pendingFamilySelection}
 			<FamilySelectionForm
 				pending={data.pendingFamilySelection}
 				{submittedFamily}

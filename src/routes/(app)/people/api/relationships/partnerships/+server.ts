@@ -4,6 +4,7 @@ import { hasRelationshipWriteAccess } from '#lib/server/auth.js';
 import {
 	assertSameOrigin,
 	mapApiErrorToBffResponse,
+	pendingApprovalResponse,
 	requireActiveFamilyBff,
 	requireAuthBff,
 	requireWriteAccessBff
@@ -90,15 +91,18 @@ export const POST: RequestHandler = async ({ request, url, locals, cookies }) =>
 	};
 
 	try {
-		const created = await createPartnership(auth.token, payload);
+		const outcome = await createPartnership(auth.token, payload);
+		if (!outcome.applied) {
+			return pendingApprovalResponse(outcome.changeRequest);
+		}
 		return json(
 			{
-				id: created.id,
-				personAId: created.personAId,
-				personBId: created.personBId,
-				status: created.status,
-				startDate: created.startDate ?? null,
-				endDate: created.endDate ?? null
+				id: outcome.data.id,
+				personAId: outcome.data.personAId,
+				personBId: outcome.data.personBId,
+				status: outcome.data.status,
+				startDate: outcome.data.startDate ?? null,
+				endDate: outcome.data.endDate ?? null
 			},
 			{ status: 201 }
 		);

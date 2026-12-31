@@ -60,6 +60,7 @@
 			activeFamilyId={data.activeFamilyId}
 			canAccessImport={data.canAccessImport}
 			canAddPerson={data.canAddPerson}
+			pendingChangeRequestCount={data.pendingChangeRequestCount}
 			availableFamilies={data.availableFamilies}
 		/>
 

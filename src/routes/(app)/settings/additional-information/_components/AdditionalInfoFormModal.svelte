@@ -153,31 +153,33 @@
 		</div>
 
 		<!-- Scope -->
-		<div class="flex flex-col gap-1.5">
-			<label for="field-scope" class="text-base font-semibold text-brand-ink">
-				{i18n.t('additionalInfo.form.scopeLabel')}
-			</label>
-			<select
-				id="field-scope"
-				name="scope"
-				bind:value={pageState.formScope}
-				disabled={isEdit}
-				class={inputClasses()}
-			>
-				{#if !isEdit}
-					<option value="">{i18n.t('additionalInfo.form.scopePlaceholder')}</option>
-				{/if}
-				{#if activeFamilyId !== null || (isEdit && pageState.formScope === 'FAMILY')}
-					<option value="FAMILY">{i18n.t('additionalInfo.scope.FAMILY')}</option>
-				{/if}
-				{#if isGlobalAdmin || (isEdit && pageState.formScope === 'GLOBAL')}
+		{#if isGlobalAdmin}
+			<div class="flex flex-col gap-1.5">
+				<label for="field-scope" class="text-base font-semibold text-brand-ink">
+					{i18n.t('additionalInfo.form.scopeLabel')}
+				</label>
+				<select
+					id="field-scope"
+					name="scope"
+					bind:value={pageState.formScope}
+					disabled={isEdit}
+					class={inputClasses()}
+				>
+					{#if !isEdit}
+						<option value="">{i18n.t('additionalInfo.form.scopePlaceholder')}</option>
+					{/if}
+					{#if activeFamilyId !== null || (isEdit && pageState.formScope === 'FAMILY')}
+						<option value="FAMILY">{i18n.t('additionalInfo.scope.FAMILY')}</option>
+					{/if}
 					<option value="GLOBAL">{i18n.t('additionalInfo.scope.GLOBAL')}</option>
-				{/if}
-			</select>
-			<p class="text-base leading-relaxed text-brand-muted">
-				{i18n.t('additionalInfo.form.scopeHint')}
-			</p>
-		</div>
+				</select>
+				<p class="text-base leading-relaxed text-brand-muted">
+					{i18n.t('additionalInfo.form.scopeHint')}
+				</p>
+			</div>
+		{:else}
+			<input type="hidden" name="scope" value="FAMILY" />
+		{/if}
 
 		<!-- Centered single-row action buttons: Primary + Cancel -->
 		<div class="mt-2 flex flex-row items-center justify-center gap-3">

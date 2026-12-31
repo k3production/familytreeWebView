@@ -26,4 +26,4 @@
 	<title>{i18n.t('people.add.heading')} - {i18n.t('app.title')}</title>
 </svelte:head>
 
-<AddMemberView state={pageState} />
+<AddMemberView state={pageState} canManageUsers={data.canManageUsers} />

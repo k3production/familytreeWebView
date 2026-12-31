@@ -9,7 +9,9 @@ export default defineConfig({
 		alias: {
 			'$app/env/private': path.resolve(import.meta.dirname, 'src/test-mocks/app-env-private.ts'),
 			'$app/env': path.resolve(import.meta.dirname, 'src/test-mocks/app-env.ts'),
-			'$app/paths': path.resolve(import.meta.dirname, 'src/test-mocks/app-paths.ts')
+			'$app/forms': path.resolve(import.meta.dirname, 'src/test-mocks/app-forms.ts'),
+			'$app/paths': path.resolve(import.meta.dirname, 'src/test-mocks/app-paths.ts'),
+			'$app/state': path.resolve(import.meta.dirname, 'src/test-mocks/app-state.ts')
 		}
 	},
 	test: {

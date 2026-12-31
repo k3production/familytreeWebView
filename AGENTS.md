@@ -20,6 +20,12 @@ Run these before finishing code changes:
 ### Workflow & Planning
 
 - **Plan first, no unapproved implementation:** Whenever the user asks for a feature, change, or fix, always present a clear plan first without modifying code or files, and wait for the user's explicit approval before implementing (unless the user explicitly asks to implement immediately).
+- **Document every implementation:** After completing any feature, fix, or configuration/standard change, create an implementation record at `docs/implementations/YYYY-MM-DD-<short-slug>.md` using [docs/implementations/_TEMPLATE.md](./docs/implementations/_TEMPLATE.md), and update any affected module doc in `docs/` when module behavior changes (if no module doc exists for an affected module, propose creating one such as `docs/<MODULE_NAME>.md` in the plan). Every record must include:
+  1. **Summary of Conversation** — user request, clarifications, feedback, and agreed constraints (sanitized: never include secrets, tokens, credentials, or real user PII).
+  2. **Plan** — approved implementation plan, scope, and any deviations made during execution.
+  3. **Decisions & Reasons** — design rationale, trade-offs, and alternatives considered.
+  4. **Business Process** — end-to-end user/domain workflow, roles/permissions, inputs/outputs, validation/edge-case rules, and optional flow diagrams.
+  5. **Code & Verification** — file map of created/modified/deleted files, key architectural notes, and verification command results.
 
 ### Svelte 5 & Architecture
 
@@ -48,3 +54,5 @@ Run these before finishing code changes:
 - **[CODING_STANDARD.md](./CODING_STANDARD.md)** — Read before creating/refactoring Svelte 5 logic, BFF API integration, validation, routing, or component/page decomposition.
 - **[UI_UX_STANDARD.md](./UI_UX_STANDARD.md)** — Read before designing or modifying UI, Tailwind styles, responsive layouts, accessibility, CRUD views, or i18n strings.
 - **[SECURITY_STANDARD.md](./SECURITY_STANDARD.md)** — Read before touching authentication, `hooks.server.ts`, cookies, `+server.ts` endpoints, HTTP headers, media proxying, or PII/anti-scraping logic.
+- **[docs/implementations/\_TEMPLATE.md](./docs/implementations/_TEMPLATE.md)** — Required template for documenting every agent-assisted implementation (conversation summary, plan, reasons, business process, and code).
+- **[docs/implementations/\_TEMPLATE.md](./docs/implementations/_TEMPLATE.md)** — Required template for documenting every agent-assisted implementation (conversation summary, plan, reasons, business process, and code).

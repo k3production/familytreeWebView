@@ -154,6 +154,7 @@ export class AddMemberState {
 	bannerErrorKey = $state<TranslationKey | null>(null);
 	bannerErrorMessage = $state<string | null>(null);
 	bannerSuccessPersonName = $state<string | null>(null);
+	bannerSuccessPersonId = $state<string | null>(null);
 
 	// Duplicate-name warning (non-blocking)
 	duplicateMatches = $state<ProjectedPersonSummary[]>([]);
@@ -178,6 +179,7 @@ export class AddMemberState {
 	saving = $state(false);
 	cleaningUp = $state(false);
 	createdMainPersonId = $state<number | null>(null);
+	createdMainPersonUrlId = $state<string | null>(null);
 	mainPersonStepStatus = $state<StepStatus>('idle');
 	quickAddedPersons = $state<QuickAddedRecord[]>([]);
 	hasPartialFailure = $state(false);
@@ -337,6 +339,7 @@ export class AddMemberState {
 
 	dismissSuccessBanner = (): void => {
 		this.bannerSuccessPersonName = null;
+		this.bannerSuccessPersonId = null;
 	};
 
 	dismissErrorBanner = (): void => {
@@ -738,6 +741,7 @@ export class AddMemberState {
 		this.bannerErrorKey = null;
 		this.bannerErrorMessage = null;
 		this.bannerSuccessPersonName = null;
+		this.bannerSuccessPersonId = null;
 		this.cleanupFailures = [];
 		if (this.photoStepStatus === 'failed') {
 			this.photoErrorKey = null;
@@ -758,6 +762,7 @@ export class AddMemberState {
 				try {
 					const created = await this.api.createPerson(this.buildPersonPayload());
 					this.createdMainPersonId = created.id;
+					this.createdMainPersonUrlId = created.urlId ?? null;
 					this.mainPersonStepStatus = 'succeeded';
 				} catch (err) {
 					this.mainPersonStepStatus = 'failed';
@@ -928,8 +933,10 @@ export class AddMemberState {
 			}
 
 			const savedName = this.fullName.trim();
+			const savedPersonUrlId = this.createdMainPersonUrlId;
 			this.resetForm();
 			this.bannerSuccessPersonName = savedName;
+			this.bannerSuccessPersonId = savedPersonUrlId;
 			return true;
 		} finally {
 			this.saving = false;
@@ -1049,6 +1056,7 @@ export class AddMemberState {
 				try {
 					await this.api.deletePerson(personId);
 					this.createdMainPersonId = null;
+					this.createdMainPersonUrlId = null;
 					this.mainPersonStepStatus = 'idle';
 				} catch (err) {
 					if (err instanceof BffClientError && err.status === 401) {
@@ -1161,6 +1169,7 @@ export class AddMemberState {
 		this.uploadedPhotoId = null;
 
 		this.createdMainPersonId = null;
+		this.createdMainPersonUrlId = null;
 		this.mainPersonStepStatus = 'idle';
 		this.quickAddedPersons = [];
 		this.hasPartialFailure = false;

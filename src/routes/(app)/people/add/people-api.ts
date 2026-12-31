@@ -15,6 +15,21 @@ import type {
 	ProjectedPhotoUpload
 } from '#lib/types/people.js';
 
+export interface PendingApprovalResult {
+	pendingApproval: true;
+	changeRequestId: number;
+	requestType: string;
+}
+
+export function isPendingApprovalResult(value: unknown): value is PendingApprovalResult {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'pendingApproval' in value &&
+		(value as { pendingApproval?: unknown }).pendingApproval === true
+	);
+}
+
 export class BffClientError extends Error {
 	readonly status: number;
 	readonly code: BffErrorCode;

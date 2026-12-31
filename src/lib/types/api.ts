@@ -1,10 +1,19 @@
 export type UserRole = 'ADMIN' | 'FAMILY_ADMIN' | 'USER';
 export type FamilyMembershipRole = 'FAMILY_ADMIN' | 'USER';
+export type ControllerModule =
+	'PERSON' | 'PERSON_PII' | 'PHOTO' | 'RELATIONSHIP' | 'TREE' | 'ADDITIONAL_FIELD';
+export type AccessLevel = 'READ' | 'READ_WRITE';
+export type ControllerAccessMap = Partial<Record<ControllerModule, AccessLevel>>;
 
 export interface LoginRequest {
 	username: string;
 	password: string;
 	familyId?: number | null;
+}
+
+export interface ChangePasswordRequest {
+	currentPassword: string;
+	newPassword: string;
 }
 
 export interface SwitchFamilyRequest {
@@ -25,6 +34,7 @@ export interface AuthTokenResponse {
 	expiresIn: number;
 	username: string;
 	globalAdmin: boolean;
+	mustChangePassword?: boolean;
 	role: UserRole;
 	activeFamilyId: number | null;
 	personId: number | null;
@@ -36,16 +46,46 @@ export interface UserResponse {
 	id: number;
 	username: string;
 	fullName: string;
-	email: string;
+	email?: string | null;
 	globalAdmin: boolean;
 	role: UserRole;
 	enabled: boolean;
+	failedLoginAttempts?: number;
+	locked?: boolean;
+	lockedAt?: string | null;
+	mustChangePassword?: boolean;
 	familyId: number | null;
 	personId: number | null;
-	controllerAccess: Record<string, 'READ' | 'READ_WRITE'>;
+	controllerAccess: Record<string, AccessLevel>;
 	memberships: UserFamilyMembershipSummary[];
 	createdAt: string;
 	updatedAt: string;
+}
+
+export interface CreateUserRequest {
+	username: string;
+	password: string;
+	fullName: string;
+	email?: string;
+	role: UserRole;
+	enabled?: boolean;
+	familyId?: number;
+	personId?: number;
+	controllerAccess?: ControllerAccessMap;
+}
+
+export interface UpdateUserRequest {
+	fullName: string;
+	email?: string;
+	role: UserRole;
+	enabled: boolean;
+	familyId?: number;
+	personId?: number | null;
+	controllerAccess?: ControllerAccessMap;
+}
+
+export interface UpdatePasswordRequest {
+	password: string;
 }
 
 export interface FamilyResponse {
@@ -249,3 +289,43 @@ export interface FamilyTreeResponse {
 	parentChildEdges: ParentChildEdgeDto[];
 	partnershipEdges: PartnershipEdgeDto[];
 }
+
+export type ChangeRequestType =
+	| 'PERSON_UPDATE'
+	| 'PERSON_DELETE'
+	| 'PARENT_CHILD_CREATE'
+	| 'PARENT_CHILD_DELETE'
+	| 'PARTNERSHIP_CREATE'
+	| 'PARTNERSHIP_UPDATE'
+	| 'PARTNERSHIP_DELETE'
+	| 'PHOTO_UPLOAD'
+	| 'PHOTO_SET_PRIMARY'
+	| 'PHOTO_DELETE';
+
+export type ChangeRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+export interface ChangeRequestResponse {
+	id: number;
+	familyId: number;
+	requestType: ChangeRequestType;
+	status: ChangeRequestStatus;
+	targetPersonId?: number | null;
+	secondaryPersonId?: number | null;
+	targetEntityId?: number | null;
+	payload?: Record<string, unknown> | null;
+	stagedPhotoUrl?: string | null;
+	requestedByUserId?: number | null;
+	requestedByUsername?: string | null;
+	reviewedByUserId?: number | null;
+	reviewedByUsername?: string | null;
+	reviewComment?: string | null;
+	createdAt: string;
+	reviewedAt?: string | null;
+}
+
+export interface ReviewChangeRequestRequest {
+	comment?: string;
+}
+
+export type MutationOutcome<T> =
+	{ applied: true; data: T } | { applied: false; changeRequest: ChangeRequestResponse };

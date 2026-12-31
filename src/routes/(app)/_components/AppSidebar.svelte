@@ -16,6 +16,7 @@
 		activeFamilyId: number | null;
 		canAccessImport: boolean;
 		canAddPerson: boolean;
+		pendingChangeRequestCount?: number;
 		availableFamilies: SwitchableFamily[];
 	}
 
@@ -27,6 +28,7 @@
 		activeFamilyId,
 		canAccessImport,
 		canAddPerson,
+		pendingChangeRequestCount = 0,
 		availableFamilies
 	}: Props = $props();
 
@@ -34,34 +36,54 @@
 	let settingsExpanded = $state(true);
 	let peopleExpanded = $state(true);
 	let switchingFamily = $state(false);
+	let userSelectedFamily = $state<string | null>(null);
 
-	const isAdmin = $derived(isGlobalAdmin || userRole === 'ADMIN' || userRole === 'FAMILY_ADMIN');
-	const canAccessSettings = $derived(isAdmin || canAccessImport);
+	const isGlobalAdminContext = $derived(isGlobalAdmin && activeFamilyId === null);
+	const isFamilyAdminContext = $derived(
+		(isGlobalAdmin && activeFamilyId !== null) || userRole === 'FAMILY_ADMIN'
+	);
+	const canAccessSettings = $derived(isGlobalAdminContext || isFamilyAdminContext);
+	const showFamiliesLink = $derived(isGlobalAdminContext);
+	const showImportLink = $derived(isFamilyAdminContext && canAccessImport);
 	const showFamilySwitcher = $derived(isGlobalAdmin || availableFamilies.length > 1);
 	const currentFamilyValue = $derived(activeFamilyId !== null ? String(activeFamilyId) : 'global');
+	const selectedFamilyValue = $derived(userSelectedFamily ?? currentFamilyValue);
 	const pendingPathname = $derived(navigating.to?.url.pathname ?? null);
 
 	const familiesHref = '/settings/families';
+	const usersHref = '/settings/users';
 	const additionalInfoHref = '/settings/additional-information';
 	const importHref = '/settings/import';
+	const changeRequestsHref = '/change-requests';
 	const searchPeopleHref = '/people/search';
 	const addPersonHref = '/people/add';
 	const isFamiliesActive = $derived(page.url.pathname.startsWith(familiesHref));
+	const isUsersActive = $derived(page.url.pathname.startsWith(usersHref));
 	const isAdditionalInfoActive = $derived(page.url.pathname.startsWith(additionalInfoHref));
 	const isSettingsSectionActive = $derived(page.url.pathname.startsWith('/settings'));
 	const isImportActive = $derived(page.url.pathname.startsWith(importHref));
+	const isChangeRequestsActive = $derived(page.url.pathname.startsWith(changeRequestsHref));
 	const isPeopleSectionActive = $derived(page.url.pathname.startsWith('/people'));
 	const isSearchPeopleActive = $derived(page.url.pathname.startsWith(searchPeopleHref));
 	const isAddPersonActive = $derived(page.url.pathname.startsWith(addPersonHref));
+	const pendingBadgeText = $derived(
+		pendingChangeRequestCount > 99 ? '99+' : String(pendingChangeRequestCount)
+	);
 
 	const isFamiliesPending = $derived(
 		!isFamiliesActive && (pendingPathname?.startsWith(familiesHref) ?? false)
+	);
+	const isUsersPending = $derived(
+		!isUsersActive && (pendingPathname?.startsWith(usersHref) ?? false)
 	);
 	const isAdditionalInfoPending = $derived(
 		!isAdditionalInfoActive && (pendingPathname?.startsWith(additionalInfoHref) ?? false)
 	);
 	const isImportPending = $derived(
 		!isImportActive && (pendingPathname?.startsWith(importHref) ?? false)
+	);
+	const isChangeRequestsPending = $derived(
+		!isChangeRequestsActive && (pendingPathname?.startsWith(changeRequestsHref) ?? false)
 	);
 	const isSearchPeoplePending = $derived(
 		!isSearchPeopleActive && (pendingPathname?.startsWith(searchPeopleHref) ?? false)
@@ -100,7 +122,10 @@
 				<select
 					id="{idPrefix}-family-select"
 					name="familyId"
-					value={currentFamilyValue}
+					value={selectedFamilyValue}
+					onchange={(event) => {
+						userSelectedFamily = event.currentTarget.value;
+					}}
 					class={inputClasses('px-3 py-2 font-medium')}
 				>
 					{#if isGlobalAdmin}
@@ -169,7 +194,7 @@
 							id="{idPrefix}-settings-submenu"
 							class="mt-1.5 ml-4 flex flex-col gap-1.5 border-l-2 border-brand-border pl-3"
 						>
-							{#if isAdmin}
+							{#if showFamiliesLink}
 								<li>
 									<a
 										href={resolve('/(app)/settings/families')}
@@ -197,37 +222,65 @@
 										{/if}
 									</a>
 								</li>
-
-								<li>
-									<a
-										href={resolve('/(app)/settings/additional-information')}
-										onclick={onclose}
-										aria-current={isAdditionalInfoActive ? 'page' : undefined}
-										class={cn(
-											'flex min-h-12 items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-base font-medium transition-colors focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden motion-reduce:transition-none',
-											isAdditionalInfoActive
-												? 'border-brand-primary bg-brand-primary text-white'
-												: 'border-transparent text-brand-ink hover:border-brand-border hover:bg-brand-surface'
-										)}
-									>
-										<i
-											class="bi bi-list-ul shrink-0 text-lg {isAdditionalInfoActive
-												? 'text-white'
-												: 'text-brand-primary'}"
-											aria-hidden="true"
-										></i>
-										<span class="flex-1">{i18n.t('sidebar.additionalInformation')}</span>
-										{#if isAdditionalInfoPending}
-											<i
-												class="bi bi-arrow-repeat inline-block shrink-0 animate-spin text-base leading-none text-brand-primary motion-reduce:animate-none"
-												aria-hidden="true"
-											></i>
-										{/if}
-									</a>
-								</li>
 							{/if}
 
-							{#if canAccessImport}
+							<li>
+								<a
+									href={resolve('/(app)/settings/users')}
+									onclick={onclose}
+									aria-current={isUsersActive ? 'page' : undefined}
+									class={cn(
+										'flex min-h-12 items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-base font-medium transition-colors focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden motion-reduce:transition-none',
+										isUsersActive
+											? 'border-brand-primary bg-brand-primary text-white'
+											: 'border-transparent text-brand-ink hover:border-brand-border hover:bg-brand-surface'
+									)}
+								>
+									<i
+										class="bi bi-person-gear shrink-0 text-lg {isUsersActive
+											? 'text-white'
+											: 'text-brand-primary'}"
+										aria-hidden="true"
+									></i>
+									<span class="flex-1">{i18n.t('sidebar.users')}</span>
+									{#if isUsersPending}
+										<i
+											class="bi bi-arrow-repeat inline-block shrink-0 animate-spin text-base leading-none text-brand-primary motion-reduce:animate-none"
+											aria-hidden="true"
+										></i>
+									{/if}
+								</a>
+							</li>
+
+							<li>
+								<a
+									href={resolve('/(app)/settings/additional-information')}
+									onclick={onclose}
+									aria-current={isAdditionalInfoActive ? 'page' : undefined}
+									class={cn(
+										'flex min-h-12 items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-base font-medium transition-colors focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden motion-reduce:transition-none',
+										isAdditionalInfoActive
+											? 'border-brand-primary bg-brand-primary text-white'
+											: 'border-transparent text-brand-ink hover:border-brand-border hover:bg-brand-surface'
+									)}
+								>
+									<i
+										class="bi bi-list-ul shrink-0 text-lg {isAdditionalInfoActive
+											? 'text-white'
+											: 'text-brand-primary'}"
+										aria-hidden="true"
+									></i>
+									<span class="flex-1">{i18n.t('sidebar.additionalInformation')}</span>
+									{#if isAdditionalInfoPending}
+										<i
+											class="bi bi-arrow-repeat inline-block shrink-0 animate-spin text-base leading-none text-brand-primary motion-reduce:animate-none"
+											aria-hidden="true"
+										></i>
+									{/if}
+								</a>
+							</li>
+
+							{#if showImportLink}
 								<li>
 									<a
 										href={resolve('/(app)/settings/import')}
@@ -258,6 +311,57 @@
 							{/if}
 						</ul>
 					{/if}
+				</li>
+			{/if}
+
+			{#if isFamilyAdminContext}
+				<li>
+					<a
+						href={resolve('/(app)/change-requests')}
+						onclick={onclose}
+						aria-current={isChangeRequestsActive ? 'page' : undefined}
+						class={cn(
+							'flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-lg font-medium transition-colors focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden motion-reduce:transition-none',
+							isChangeRequestsActive
+								? 'border-brand-primary bg-brand-primary text-white'
+								: 'border-transparent text-brand-ink hover:border-brand-border hover:bg-brand-surface'
+						)}
+					>
+						<span class="flex min-w-0 items-center gap-3">
+							<i
+								class="bi bi-clipboard-check shrink-0 text-xl {isChangeRequestsActive
+									? 'text-white'
+									: 'text-brand-primary'}"
+								aria-hidden="true"
+							></i>
+							<span class="truncate">{i18n.t('sidebar.changeRequests')}</span>
+						</span>
+						<span class="flex shrink-0 items-center gap-2">
+							{#if pendingChangeRequestCount > 0}
+								<span
+									data-testid="pending-change-requests-badge"
+									class={cn(
+										'inline-flex min-w-7 items-center justify-center rounded-full px-2 py-0.5 text-base leading-tight font-bold',
+										isChangeRequestsActive
+											? 'bg-white text-brand-primary'
+											: 'bg-brand-error-ink text-white'
+									)}
+								>
+									<span aria-hidden="true">{pendingBadgeText}</span>
+									<span class="sr-only">
+										{pendingBadgeText}
+										{i18n.t('sidebar.pendingApprovalsLabel')}
+									</span>
+								</span>
+							{/if}
+							{#if isChangeRequestsPending}
+								<i
+									class="bi bi-arrow-repeat inline-block shrink-0 animate-spin text-base leading-none text-brand-primary motion-reduce:animate-none"
+									aria-hidden="true"
+								></i>
+							{/if}
+						</span>
+					</a>
 				</li>
 			{/if}
 

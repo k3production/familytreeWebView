@@ -54,6 +54,12 @@ async function requireImportAccess(locals: App.Locals, cookies: Cookies): Promis
 		redirect(303, '/login');
 	}
 
+	const isAdmin =
+		locals.user.globalAdmin || locals.user.role === 'ADMIN' || locals.user.role === 'FAMILY_ADMIN';
+	if (!isAdmin || locals.user.activeFamilyId === null) {
+		error(403, 'Family administrator access within an active family is required to import data.');
+	}
+
 	if (hasImportAccess(locals.user)) {
 		return locals.token;
 	}

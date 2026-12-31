@@ -4,6 +4,7 @@ import { hasRelationshipWriteAccess } from '#lib/server/auth.js';
 import {
 	assertSameOrigin,
 	mapApiErrorToBffResponse,
+	pendingApprovalResponse,
 	requireActiveFamilyBff,
 	requireAuthBff,
 	requireWriteAccessBff
@@ -58,9 +59,12 @@ export const POST: RequestHandler = async ({ request, url, locals, cookies }) =>
 	}
 
 	try {
-		const created = await createParentChild(auth.token, { parentId, childId });
+		const outcome = await createParentChild(auth.token, { parentId, childId });
+		if (!outcome.applied) {
+			return pendingApprovalResponse(outcome.changeRequest);
+		}
 		return json(
-			{ id: created.id, parentId: created.parentId, childId: created.childId },
+			{ id: outcome.data.id, parentId: outcome.data.parentId, childId: outcome.data.childId },
 			{ status: 201 }
 		);
 	} catch (err) {

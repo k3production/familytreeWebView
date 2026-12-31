@@ -102,8 +102,8 @@ export const load: PageServerLoad = async ({
 	activeFamilyId: number | null;
 }> => {
 	const token = requireAdminAccess(locals);
-	const isGlobalAdmin = locals.user?.globalAdmin ?? false;
 	const activeFamilyId = locals.user?.activeFamilyId ?? null;
+	const isGlobalAdmin = (locals.user?.globalAdmin ?? false) && activeFamilyId === null;
 
 	try {
 		const fields = await getAdditionalFields(token);
@@ -132,7 +132,8 @@ export const load: PageServerLoad = async ({
 export const actions: Actions = {
 	create: async ({ request, locals, cookies }) => {
 		const token = requireAdminAccess(locals);
-		const isGlobalAdmin = locals.user?.globalAdmin ?? false;
+		const activeFamilyId = locals.user?.activeFamilyId ?? null;
+		const isGlobalAdmin = (locals.user?.globalAdmin ?? false) && activeFamilyId === null;
 
 		const formData = await request.formData();
 		const name = getFormString(formData, 'name');
@@ -190,18 +191,20 @@ export const actions: Actions = {
 		}
 
 		let scope: AdditionalFieldScope | undefined;
-		if (scopeRaw !== '') {
+		if (!isGlobalAdmin) {
+			if (scopeRaw === 'GLOBAL') {
+				return fail(403, {
+					action: 'create',
+					errorKey: 'additionalInfo.error.forbidden' satisfies TranslationKey,
+					values
+				});
+			}
+			scope = 'FAMILY';
+		} else if (scopeRaw !== '') {
 			if (!VALID_SCOPES.has(scopeRaw as AdditionalFieldScope)) {
 				return fail(400, {
 					action: 'create',
 					errorKey: 'additionalInfo.error.scopeInvalid' satisfies TranslationKey,
-					values
-				});
-			}
-			if (scopeRaw === 'GLOBAL' && !isGlobalAdmin) {
-				return fail(403, {
-					action: 'create',
-					errorKey: 'additionalInfo.error.forbidden' satisfies TranslationKey,
 					values
 				});
 			}

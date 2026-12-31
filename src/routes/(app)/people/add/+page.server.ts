@@ -14,6 +14,7 @@ export const load: PageServerLoad = async ({
 }): Promise<{
 	activeFamilyId: number | null;
 	canUploadPhoto: boolean;
+	canManageUsers: boolean;
 }> => {
 	if (!locals.user || !locals.token) {
 		redirect(303, '/login');
@@ -42,8 +43,12 @@ export const load: PageServerLoad = async ({
 		error(403, 'Person write access is required to view this page.');
 	}
 
+	const canManageUsers =
+		locals.user.globalAdmin || locals.user.role === 'ADMIN' || locals.user.role === 'FAMILY_ADMIN';
+
 	return {
 		activeFamilyId: locals.user.activeFamilyId,
-		canUploadPhoto
+		canUploadPhoto,
+		canManageUsers
 	};
 };

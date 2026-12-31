@@ -5,6 +5,7 @@ import {
 	assertSameOrigin,
 	mapApiErrorToBffResponse,
 	parsePositiveIntId,
+	pendingApprovalResponse,
 	requireActiveFamilyBff,
 	requireAuthBff,
 	requireWriteAccessBff
@@ -78,7 +79,10 @@ export const DELETE: RequestHandler = async ({ params, request, url, locals, coo
 	}
 
 	try {
-		await deletePersonPhoto(auth.token, personId, photoId);
+		const outcome = await deletePersonPhoto(auth.token, personId, photoId);
+		if (!outcome.applied) {
+			return pendingApprovalResponse(outcome.changeRequest);
+		}
 		return new Response(null, { status: 204 });
 	} catch (err) {
 		return mapApiErrorToBffResponse(err, auth.token, cookies);

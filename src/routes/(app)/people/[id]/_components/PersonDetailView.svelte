@@ -401,6 +401,18 @@
 		</Alert>
 	{/if}
 
+	{#if pageState.bannerPendingApproval}
+		<Alert
+			variant="success"
+			icon="bi-hourglass-split"
+			dismissible
+			dismissLabel={i18n.t('sidebar.close')}
+			ondismiss={pageState.dismissSuccessBanner}
+		>
+			<p>{i18n.t('people.pendingApproval.banner')}</p>
+		</Alert>
+	{/if}
+
 	{#if bannerErrorText}
 		<Alert
 			icon="bi-exclamation-circle-fill"

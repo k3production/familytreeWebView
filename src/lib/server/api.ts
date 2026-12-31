@@ -2,27 +2,36 @@ import { SPRING_API_BASE_URL } from '$app/env/private';
 import type {
 	AdditionalFieldResponse,
 	AuthTokenResponse,
+	ChangePasswordRequest,
+	ChangeRequestResponse,
+	ChangeRequestStatus,
+	ChangeRequestType,
 	CreateAdditionalFieldRequest,
 	CreateFamilyRequest,
 	CreateParentChildRequest,
 	CreatePartnershipRequest,
 	CreatePersonRequest,
+	CreateUserRequest,
 	FamilyResponse,
 	FamilyTreeResponse,
 	ImportResultResponse,
 	LoginRequest,
+	MutationOutcome,
 	ParentChildResponse,
 	PartnershipResponse,
 	PersonPhotoResponse,
 	PersonResponse,
 	PersonSearchRequest,
 	ProblemDetail,
+	ReviewChangeRequestRequest,
 	SpringPage,
 	SwitchFamilyRequest,
 	UpdateAdditionalFieldRequest,
 	UpdateFamilyRequest,
 	UpdatePartnershipRequest,
+	UpdatePasswordRequest,
 	UpdatePersonRequest,
+	UpdateUserRequest,
 	UserResponse
 } from '#lib/types/api.js';
 
@@ -56,7 +65,10 @@ function getApiBaseUrl(): string {
 	return baseUrl;
 }
 
-export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+export async function apiRequestWithStatus<T>(
+	path: string,
+	options: ApiRequestOptions = {}
+): Promise<{ status: number; data: T }> {
 	const { method = 'GET', body, token, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
 	const headers = new Headers({
 		Accept: 'application/json'
@@ -99,15 +111,33 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 	}
 
 	if (response.status === 204) {
-		return undefined as T;
+		return { status: response.status, data: undefined as T };
 	}
 
 	const text = await response.text();
 	if (!text) {
-		return undefined as T;
+		return { status: response.status, data: undefined as T };
 	}
 
-	return JSON.parse(text) as T;
+	return { status: response.status, data: JSON.parse(text) as T };
+}
+
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+	const result = await apiRequestWithStatus<T>(path, options);
+	return result.data;
+}
+
+function toMutationOutcome<T>(status: number, data: unknown): MutationOutcome<T> {
+	if (status === 202) {
+		return {
+			applied: false,
+			changeRequest: data as ChangeRequestResponse
+		};
+	}
+	return {
+		applied: true,
+		data: data as T
+	};
 }
 
 export async function loginWithCredentials(credentials: LoginRequest): Promise<AuthTokenResponse> {
@@ -131,6 +161,88 @@ export async function switchFamily(
 export async function getCurrentUser(token: string): Promise<UserResponse> {
 	return apiRequest<UserResponse>('/auth/me', {
 		method: 'GET',
+		token
+	});
+}
+
+export async function changeOwnPassword(
+	token: string,
+	request: ChangePasswordRequest
+): Promise<void> {
+	await apiRequest<void>('/auth/change-password', {
+		method: 'POST',
+		body: request,
+		token
+	});
+}
+
+export async function getUsers(
+	token: string,
+	options: { familyId?: number | null; page?: number; size?: number; sort?: string } = {}
+): Promise<SpringPage<UserResponse>> {
+	const params = new URLSearchParams();
+	if (typeof options.familyId === 'number' && Number.isInteger(options.familyId)) {
+		params.set('familyId', String(options.familyId));
+	}
+	params.set('page', String(options.page ?? 0));
+	params.set('size', String(options.size ?? 20));
+	params.set('sort', options.sort ?? 'username,asc');
+
+	return apiRequest<SpringPage<UserResponse>>(`/users?${params.toString()}`, {
+		method: 'GET',
+		token
+	});
+}
+
+export async function getUserById(token: string, id: number): Promise<UserResponse> {
+	return apiRequest<UserResponse>(`/users/${id}`, {
+		method: 'GET',
+		token
+	});
+}
+
+export async function createUser(token: string, request: CreateUserRequest): Promise<UserResponse> {
+	return apiRequest<UserResponse>('/users', {
+		method: 'POST',
+		body: request,
+		token
+	});
+}
+
+export async function updateUser(
+	token: string,
+	id: number,
+	request: UpdateUserRequest
+): Promise<UserResponse> {
+	return apiRequest<UserResponse>(`/users/${id}`, {
+		method: 'PUT',
+		body: request,
+		token
+	});
+}
+
+export async function deleteUser(token: string, id: number): Promise<void> {
+	await apiRequest<void>(`/users/${id}`, {
+		method: 'DELETE',
+		token
+	});
+}
+
+export async function resetUserPassword(
+	token: string,
+	id: number,
+	request: UpdatePasswordRequest
+): Promise<void> {
+	await apiRequest<void>(`/users/${id}/password`, {
+		method: 'PATCH',
+		body: request,
+		token
+	});
+}
+
+export async function unlockUser(token: string, id: number): Promise<UserResponse> {
+	return apiRequest<UserResponse>(`/users/${id}/unlock`, {
+		method: 'POST',
 		token
 	});
 }
@@ -269,12 +381,16 @@ export async function updatePerson(
 	token: string,
 	id: number,
 	request: UpdatePersonRequest
-): Promise<PersonResponse> {
-	return apiRequest<PersonResponse>(`/persons/${id}`, {
-		method: 'PUT',
-		body: request,
-		token
-	});
+): Promise<MutationOutcome<PersonResponse>> {
+	const { status, data } = await apiRequestWithStatus<PersonResponse | ChangeRequestResponse>(
+		`/persons/${id}`,
+		{
+			method: 'PUT',
+			body: request,
+			token
+		}
+	);
+	return toMutationOutcome<PersonResponse>(status, data);
 }
 
 export async function getPersonParents(
@@ -329,11 +445,15 @@ export async function fetchPersonPhotoBinary(
 	return { contentType, body };
 }
 
-export async function deletePerson(token: string, id: number): Promise<void> {
-	await apiRequest<void>(`/persons/${id}`, {
-		method: 'DELETE',
-		token
-	});
+export async function deletePerson(token: string, id: number): Promise<MutationOutcome<void>> {
+	const { status, data } = await apiRequestWithStatus<void | ChangeRequestResponse>(
+		`/persons/${id}`,
+		{
+			method: 'DELETE',
+			token
+		}
+	);
+	return toMutationOutcome<void>(status, data);
 }
 
 export async function searchPersons(
@@ -360,7 +480,7 @@ export async function uploadPersonPhoto(
 	personId: number,
 	file: File,
 	options: { caption?: string; primary?: boolean } = {}
-): Promise<PersonPhotoResponse> {
+): Promise<MutationOutcome<PersonPhotoResponse>> {
 	const formData = new FormData();
 	formData.set('file', file, file.name);
 	if (options.caption) {
@@ -372,70 +492,98 @@ export async function uploadPersonPhoto(
 	}
 	const query = params.toString();
 
-	return apiRequest<PersonPhotoResponse>(`/persons/${personId}/photos${query ? `?${query}` : ''}`, {
-		method: 'POST',
-		body: formData,
-		token
-	});
+	const { status, data } = await apiRequestWithStatus<PersonPhotoResponse | ChangeRequestResponse>(
+		`/persons/${personId}/photos${query ? `?${query}` : ''}`,
+		{
+			method: 'POST',
+			body: formData,
+			token
+		}
+	);
+	return toMutationOutcome<PersonPhotoResponse>(status, data);
 }
 
 export async function deletePersonPhoto(
 	token: string,
 	personId: number,
 	photoId: number
-): Promise<void> {
-	await apiRequest<void>(`/persons/${personId}/photos/${photoId}`, {
-		method: 'DELETE',
-		token
-	});
+): Promise<MutationOutcome<void>> {
+	const { status, data } = await apiRequestWithStatus<void | ChangeRequestResponse>(
+		`/persons/${personId}/photos/${photoId}`,
+		{
+			method: 'DELETE',
+			token
+		}
+	);
+	return toMutationOutcome<void>(status, data);
 }
 
 export async function createParentChild(
 	token: string,
 	request: CreateParentChildRequest
-): Promise<ParentChildResponse> {
-	return apiRequest<ParentChildResponse>('/relationships/parent-child', {
-		method: 'POST',
-		body: request,
-		token
-	});
+): Promise<MutationOutcome<ParentChildResponse>> {
+	const { status, data } = await apiRequestWithStatus<ParentChildResponse | ChangeRequestResponse>(
+		'/relationships/parent-child',
+		{
+			method: 'POST',
+			body: request,
+			token
+		}
+	);
+	return toMutationOutcome<ParentChildResponse>(status, data);
 }
 
-export async function deleteParentChild(token: string, id: number): Promise<void> {
-	await apiRequest<void>(`/relationships/parent-child/${id}`, {
-		method: 'DELETE',
-		token
-	});
+export async function deleteParentChild(token: string, id: number): Promise<MutationOutcome<void>> {
+	const { status, data } = await apiRequestWithStatus<void | ChangeRequestResponse>(
+		`/relationships/parent-child/${id}`,
+		{
+			method: 'DELETE',
+			token
+		}
+	);
+	return toMutationOutcome<void>(status, data);
 }
 
 export async function createPartnership(
 	token: string,
 	request: CreatePartnershipRequest
-): Promise<PartnershipResponse> {
-	return apiRequest<PartnershipResponse>('/relationships/partnerships', {
-		method: 'POST',
-		body: request,
-		token
-	});
+): Promise<MutationOutcome<PartnershipResponse>> {
+	const { status, data } = await apiRequestWithStatus<PartnershipResponse | ChangeRequestResponse>(
+		'/relationships/partnerships',
+		{
+			method: 'POST',
+			body: request,
+			token
+		}
+	);
+	return toMutationOutcome<PartnershipResponse>(status, data);
 }
 
 export async function updatePartnership(
 	token: string,
 	id: number,
 	request: UpdatePartnershipRequest
-): Promise<PartnershipResponse> {
-	return apiRequest<PartnershipResponse>(`/relationships/partnerships/${id}`, {
-		method: 'PUT',
-		body: request,
-		token
-	});
+): Promise<MutationOutcome<PartnershipResponse>> {
+	const { status, data } = await apiRequestWithStatus<PartnershipResponse | ChangeRequestResponse>(
+		`/relationships/partnerships/${id}`,
+		{
+			method: 'PUT',
+			body: request,
+			token
+		}
+	);
+	return toMutationOutcome<PartnershipResponse>(status, data);
 }
 
-export async function deletePartnership(token: string, id: number): Promise<void> {
-	await apiRequest<void>(`/relationships/partnerships/${id}`, {
-		method: 'DELETE',
-		token
-	});
+export async function deletePartnership(token: string, id: number): Promise<MutationOutcome<void>> {
+	const { status, data } = await apiRequestWithStatus<void | ChangeRequestResponse>(
+		`/relationships/partnerships/${id}`,
+		{
+			method: 'DELETE',
+			token
+		}
+	);
+	return toMutationOutcome<void>(status, data);
 }
 
 export async function getFamilyTree(
@@ -456,4 +604,99 @@ export async function getFamilyTree(
 		method: 'GET',
 		token
 	});
+}
+
+export async function getChangeRequests(
+	token: string,
+	options: {
+		status?: ChangeRequestStatus;
+		type?: ChangeRequestType;
+		page?: number;
+		size?: number;
+		sort?: string;
+	} = {}
+): Promise<SpringPage<ChangeRequestResponse>> {
+	const params = new URLSearchParams();
+	if (options.status) {
+		params.set('status', options.status);
+	}
+	if (options.type) {
+		params.set('type', options.type);
+	}
+	params.set('page', String(options.page ?? 0));
+	params.set('size', String(options.size ?? 20));
+	params.set('sort', options.sort ?? 'createdAt,desc');
+
+	return apiRequest<SpringPage<ChangeRequestResponse>>(`/change-requests?${params.toString()}`, {
+		method: 'GET',
+		token
+	});
+}
+
+export async function getChangeRequestById(
+	token: string,
+	id: number
+): Promise<ChangeRequestResponse> {
+	return apiRequest<ChangeRequestResponse>(`/change-requests/${id}`, {
+		method: 'GET',
+		token
+	});
+}
+
+export async function approveChangeRequest(
+	token: string,
+	id: number,
+	request?: ReviewChangeRequestRequest
+): Promise<ChangeRequestResponse> {
+	return apiRequest<ChangeRequestResponse>(`/change-requests/${id}/approve`, {
+		method: 'POST',
+		body: request ?? {},
+		token
+	});
+}
+
+export async function rejectChangeRequest(
+	token: string,
+	id: number,
+	request?: ReviewChangeRequestRequest
+): Promise<ChangeRequestResponse> {
+	return apiRequest<ChangeRequestResponse>(`/change-requests/${id}/reject`, {
+		method: 'POST',
+		body: request ?? {},
+		token
+	});
+}
+
+export async function cancelChangeRequest(
+	token: string,
+	id: number
+): Promise<ChangeRequestResponse> {
+	return apiRequest<ChangeRequestResponse>(`/change-requests/${id}/cancel`, {
+		method: 'POST',
+		token
+	});
+}
+
+export async function fetchStagedPhotoBinary(
+	token: string,
+	id: number
+): Promise<{ contentType: string; body: ArrayBuffer }> {
+	const response = await fetch(`${getApiBaseUrl()}/change-requests/${id}/staged-photo`, {
+		method: 'GET',
+		headers: {
+			Authorization: `Bearer ${token}`
+		},
+		signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
+	});
+
+	if (!response.ok) {
+		throw new ApiError(
+			response.status,
+			`Staged photo download failed with status ${response.status}`
+		);
+	}
+
+	const contentType = response.headers.get('content-type') ?? 'application/octet-stream';
+	const body = await response.arrayBuffer();
+	return { contentType, body };
 }

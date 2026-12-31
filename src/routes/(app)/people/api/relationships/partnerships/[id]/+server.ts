@@ -5,6 +5,7 @@ import {
 	assertSameOrigin,
 	mapApiErrorToBffResponse,
 	parsePositiveIntId,
+	pendingApprovalResponse,
 	requireActiveFamilyBff,
 	requireAuthBff,
 	requireWriteAccessBff
@@ -79,14 +80,17 @@ export const PUT: RequestHandler = async ({ params, request, url, locals, cookie
 	};
 
 	try {
-		const updated = await updatePartnership(auth.token, partnershipId, payload);
+		const outcome = await updatePartnership(auth.token, partnershipId, payload);
+		if (!outcome.applied) {
+			return pendingApprovalResponse(outcome.changeRequest);
+		}
 		return json({
-			id: updated.id,
-			personAId: updated.personAId,
-			personBId: updated.personBId,
-			status: updated.status,
-			startDate: updated.startDate ?? null,
-			endDate: updated.endDate ?? null
+			id: outcome.data.id,
+			personAId: outcome.data.personAId,
+			personBId: outcome.data.personBId,
+			status: outcome.data.status,
+			startDate: outcome.data.startDate ?? null,
+			endDate: outcome.data.endDate ?? null
 		});
 	} catch (err) {
 		return mapApiErrorToBffResponse(err, auth.token, cookies);
@@ -117,7 +121,10 @@ export const DELETE: RequestHandler = async ({ params, request, url, locals, coo
 	}
 
 	try {
-		await deletePartnership(auth.token, partnershipId);
+		const outcome = await deletePartnership(auth.token, partnershipId);
+		if (!outcome.applied) {
+			return pendingApprovalResponse(outcome.changeRequest);
+		}
 		return new Response(null, { status: 204 });
 	} catch (err) {
 		return mapApiErrorToBffResponse(err, auth.token, cookies);

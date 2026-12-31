@@ -5,6 +5,7 @@ import {
 	assertSameOrigin,
 	mapApiErrorToBffResponse,
 	parsePositiveIntId,
+	pendingApprovalResponse,
 	requireActiveFamilyBff,
 	requireAuthBff,
 	requireWriteAccessBff
@@ -83,8 +84,11 @@ export const POST: RequestHandler = async ({ params, request, url, locals, cooki
 	}
 
 	try {
-		const uploaded = await uploadPersonPhoto(auth.token, personId, fileEntry, { primary: true });
-		return json({ id: uploaded.id }, { status: 201 });
+		const outcome = await uploadPersonPhoto(auth.token, personId, fileEntry, { primary: true });
+		if (!outcome.applied) {
+			return pendingApprovalResponse(outcome.changeRequest);
+		}
+		return json({ id: outcome.data.id }, { status: 201 });
 	} catch (err) {
 		return mapApiErrorToBffResponse(err, auth.token, cookies);
 	}

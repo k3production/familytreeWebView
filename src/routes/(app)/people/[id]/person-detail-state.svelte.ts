@@ -21,7 +21,12 @@ import type {
 	QuickAddTarget,
 	RelationshipRole
 } from '../add/add-member-state.svelte.js';
-import { BffClientError, createPeopleBffClient, type PeopleBffClient } from '../add/people-api.js';
+import {
+	BffClientError,
+	createPeopleBffClient,
+	isPendingApprovalResult,
+	type PeopleBffClient
+} from '../add/people-api.js';
 import {
 	createNumberMap,
 	createNumberSet,
@@ -132,6 +137,7 @@ export class PersonDetailState {
 	editMode = $state(false);
 	saving = $state(false);
 	bannerSuccess = $state(false);
+	bannerPendingApproval = $state(false);
 	bannerErrorKey = $state<TranslationKey | null>(null);
 	bannerErrorMessage = $state<string | null>(null);
 
@@ -424,6 +430,7 @@ export class PersonDetailState {
 
 	dismissSuccessBanner = (): void => {
 		this.bannerSuccess = false;
+		this.bannerPendingApproval = false;
 	};
 
 	dismissErrorBanner = (): void => {
@@ -1079,6 +1086,7 @@ export class PersonDetailState {
 		this.bannerErrorKey = null;
 		this.bannerErrorMessage = null;
 		this.bannerSuccess = false;
+		this.bannerPendingApproval = false;
 
 		if (!this.validateAll()) {
 			return false;
@@ -1086,6 +1094,8 @@ export class PersonDetailState {
 
 		this.saving = true;
 		const parentsChanged = this.isParentsDirty;
+		let anyPendingApproval = false;
+		let personFieldsApplied = false;
 
 		try {
 			// 1. Update person fields if changed
@@ -1100,18 +1110,31 @@ export class PersonDetailState {
 					...(this.address.trim() ? { address: this.address.trim() } : {}),
 					piiVisibility: this.piiVisibility
 				};
-				await this.api.updatePerson(this.personId, payload);
+				const res = await this.api.updatePerson(this.personId, payload);
+				if (isPendingApprovalResult(res)) {
+					anyPendingApproval = true;
+				} else {
+					personFieldsApplied = true;
+				}
 			}
 
 			// 2. Photo changes
 			let nextPhotoId = this.existingPhotoId;
 			if (this.photoFile !== null && this.canUploadPhoto) {
 				const uploaded = await this.api.uploadPersonPhoto(this.personId, this.photoFile);
-				nextPhotoId = uploaded.id;
-				this.photoVersion += 1;
+				if (isPendingApprovalResult(uploaded)) {
+					anyPendingApproval = true;
+				} else {
+					nextPhotoId = uploaded.id;
+					this.photoVersion += 1;
+				}
 			} else if (this.photoRemoved && this.existingPhotoId !== null && this.canUploadPhoto) {
-				await this.api.deletePersonPhoto(this.personId, this.existingPhotoId);
-				nextPhotoId = null;
+				const res = await this.api.deletePersonPhoto(this.personId, this.existingPhotoId);
+				if (isPendingApprovalResult(res)) {
+					anyPendingApproval = true;
+				} else {
+					nextPhotoId = null;
+				}
 			}
 
 			// 3. Parents diff
@@ -1124,7 +1147,11 @@ export class PersonDetailState {
 
 			for (const init of this.initialParents) {
 				if (!currentParentById.has(init.person.id)) {
-					await this.api.deleteParentChild(init.relationshipId);
+					const res = await this.api.deleteParentChild(init.relationshipId);
+					if (isPendingApprovalResult(res)) {
+						anyPendingApproval = true;
+						nextParents.push(init);
+					}
 				} else {
 					nextParents.push(init);
 				}
@@ -1136,7 +1163,11 @@ export class PersonDetailState {
 			for (const [parentId, row] of currentParentById) {
 				if (!initialParentIdSet.has(parentId)) {
 					const created = await this.api.createParentChild({ parentId, childId: this.personId });
-					nextParents.push({ relationshipId: created.id, person: row.selectedPerson! });
+					if (isPendingApprovalResult(created)) {
+						anyPendingApproval = true;
+					} else {
+						nextParents.push({ relationshipId: created.id, person: row.selectedPerson! });
+					}
 				}
 			}
 
@@ -1150,7 +1181,11 @@ export class PersonDetailState {
 
 			for (const init of this.initialChildren) {
 				if (!currentChildById.has(init.person.id)) {
-					await this.api.deleteParentChild(init.relationshipId);
+					const res = await this.api.deleteParentChild(init.relationshipId);
+					if (isPendingApprovalResult(res)) {
+						anyPendingApproval = true;
+						nextChildren.push(init);
+					}
 				} else {
 					nextChildren.push(init);
 				}
@@ -1162,7 +1197,11 @@ export class PersonDetailState {
 			for (const [childId, row] of currentChildById) {
 				if (!initialChildIdSet.has(childId)) {
 					const created = await this.api.createParentChild({ parentId: this.personId, childId });
-					nextChildren.push({ relationshipId: created.id, person: row.selectedPerson! });
+					if (isPendingApprovalResult(created)) {
+						anyPendingApproval = true;
+					} else {
+						nextChildren.push({ relationshipId: created.id, person: row.selectedPerson! });
+					}
 				}
 			}
 
@@ -1177,26 +1216,40 @@ export class PersonDetailState {
 			for (const init of this.initialPartnerships) {
 				const current = currentPartnerById.get(init.person.id);
 				if (!current) {
-					await this.api.deletePartnership(init.relationshipId);
+					const res = await this.api.deletePartnership(init.relationshipId);
+					if (isPendingApprovalResult(res)) {
+						anyPendingApproval = true;
+						nextPartnerships.push(init);
+					}
 				} else {
 					const changed =
 						current.status !== init.status ||
 						current.startDate.trim() !== init.startDate.trim() ||
 						current.endDate.trim() !== init.endDate.trim();
+					let partnershipUpdated = false;
 					if (changed && this.api.updatePartnership) {
-						await this.api.updatePartnership(init.relationshipId, {
+						const res = await this.api.updatePartnership(init.relationshipId, {
 							status: current.status,
 							...(current.startDate.trim() ? { startDate: current.startDate.trim() } : {}),
 							...(current.endDate.trim() ? { endDate: current.endDate.trim() } : {})
 						});
+						if (isPendingApprovalResult(res)) {
+							anyPendingApproval = true;
+						} else {
+							partnershipUpdated = true;
+						}
 					}
-					nextPartnerships.push({
-						relationshipId: init.relationshipId,
-						person: init.person,
-						status: current.status,
-						startDate: current.startDate.trim(),
-						endDate: current.endDate.trim()
-					});
+					nextPartnerships.push(
+						changed && !partnershipUpdated
+							? init
+							: {
+									relationshipId: init.relationshipId,
+									person: init.person,
+									status: current.status,
+									startDate: current.startDate.trim(),
+									endDate: current.endDate.trim()
+								}
+					);
 				}
 			}
 
@@ -1212,29 +1265,40 @@ export class PersonDetailState {
 						...(row.startDate.trim() ? { startDate: row.startDate.trim() } : {}),
 						...(row.endDate.trim() ? { endDate: row.endDate.trim() } : {})
 					});
-					nextPartnerships.push({
-						relationshipId: created.id,
-						person: row.selectedPerson!,
-						status: row.status,
-						startDate: row.startDate.trim(),
-						endDate: row.endDate.trim()
-					});
+					if (isPendingApprovalResult(created)) {
+						anyPendingApproval = true;
+					} else {
+						nextPartnerships.push({
+							relationshipId: created.id,
+							person: row.selectedPerson!,
+							status: row.status,
+							startDate: row.startDate.trim(),
+							endDate: row.endDate.trim()
+						});
+					}
 				}
 			}
 
 			// Commit updated snapshots & exit edit mode
-			this.initialPerson = {
-				id: this.personId,
-				fullName: this.fullName.trim(),
-				dateOfBirth: this.dateOfBirth.trim(),
-				dateOfDeath: this.dateOfDeath.trim(),
-				placeOfBirth: this.placeOfBirth.trim(),
-				sex: this.sex,
-				alias: this.alias.trim(),
-				address: this.address.trim(),
-				piiVisibility: this.piiVisibility,
-				photoId: nextPhotoId
-			};
+			if (personFieldsApplied) {
+				this.initialPerson = {
+					id: this.personId,
+					fullName: this.fullName.trim(),
+					dateOfBirth: this.dateOfBirth.trim(),
+					dateOfDeath: this.dateOfDeath.trim(),
+					placeOfBirth: this.placeOfBirth.trim(),
+					sex: this.sex,
+					alias: this.alias.trim(),
+					address: this.address.trim(),
+					piiVisibility: this.piiVisibility,
+					photoId: nextPhotoId
+				};
+			} else if (nextPhotoId !== this.initialPerson.photoId) {
+				this.initialPerson = {
+					...this.initialPerson,
+					photoId: nextPhotoId
+				};
+			}
 			this.initialParents = nextParents;
 			this.initialChildren = nextChildren;
 			this.initialPartnerships = nextPartnerships;
@@ -1242,8 +1306,12 @@ export class PersonDetailState {
 			this.hydrateFromInitial();
 			this.pruneSatisfiedSuggestions();
 			this.editMode = false;
-			this.bannerSuccess = true;
-			if (parentsChanged) {
+			if (anyPendingApproval) {
+				this.bannerPendingApproval = true;
+			} else {
+				this.bannerSuccess = true;
+			}
+			if (parentsChanged && !anyPendingApproval) {
 				await this.onParentsChanged('save');
 			}
 			return true;

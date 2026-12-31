@@ -64,12 +64,8 @@ function requireAdminAccess(locals: App.Locals): string {
 		redirect(303, '/login');
 	}
 
-	if (
-		!locals.user.globalAdmin &&
-		locals.user.role !== 'ADMIN' &&
-		locals.user.role !== 'FAMILY_ADMIN'
-	) {
-		error(403, 'Administrator access is required to view this page.');
+	if (!locals.user.globalAdmin || locals.user.activeFamilyId !== null) {
+		error(403, 'Global Administration access is required to manage families.');
 	}
 
 	return locals.token;

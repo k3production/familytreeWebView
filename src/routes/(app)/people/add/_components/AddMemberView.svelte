@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import Alert from '#lib/components/ui/Alert.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
+	import { linkButtonClasses } from '#lib/components/ui/styles.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { AddMemberState } from '../add-member-state.svelte.js';
 	import CleanupConfirmModal from './CleanupConfirmModal.svelte';
@@ -13,9 +15,10 @@
 	interface Props {
 		state: AddMemberState;
 		debounceMs?: number;
+		canManageUsers?: boolean;
 	}
 
-	let { state: pageState, debounceMs = 250 }: Props = $props();
+	let { state: pageState, debounceMs = 250, canManageUsers = false }: Props = $props();
 
 	const i18n = getI18nContext();
 
@@ -60,10 +63,23 @@
 			dismissLabel={i18n.t('sidebar.close')}
 			ondismiss={pageState.dismissSuccessBanner}
 		>
-			<p>
-				{i18n.t('people.add.successBanner')}
-				<strong class="font-bold">{pageState.bannerSuccessPersonName}</strong>
-			</p>
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<p>
+					{i18n.t('people.add.successBanner')}
+					<strong class="font-bold">{pageState.bannerSuccessPersonName}</strong>
+				</p>
+				{#if canManageUsers && pageState.bannerSuccessPersonId}
+					<a
+						href="{resolve('/(app)/settings/users')}?new=1&personId={encodeURIComponent(
+							pageState.bannerSuccessPersonId
+						)}"
+						class={linkButtonClasses({ variant: 'outline-primary', class: 'px-4 py-2' })}
+					>
+						<i class="bi bi-person-plus-fill text-lg leading-none" aria-hidden="true"></i>
+						<span>{i18n.t('people.add.createUserAccount')}</span>
+					</a>
+				{/if}
+			</div>
 		</Alert>
 	{/if}
 

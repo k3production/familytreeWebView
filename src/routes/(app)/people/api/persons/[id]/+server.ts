@@ -5,6 +5,7 @@ import {
 	assertSameOrigin,
 	mapApiErrorToBffResponse,
 	parsePositiveIntId,
+	pendingApprovalResponse,
 	projectPersonSummary,
 	requireActiveFamilyBff,
 	requireAuthBff,
@@ -132,8 +133,11 @@ export const PUT: RequestHandler = async ({ params, request, url, locals, cookie
 	};
 
 	try {
-		const updated = await updatePerson(auth.token, personId, payload);
-		return json(projectPersonSummary(updated, auth.user.activeFamilyId));
+		const outcome = await updatePerson(auth.token, personId, payload);
+		if (!outcome.applied) {
+			return pendingApprovalResponse(outcome.changeRequest);
+		}
+		return json(projectPersonSummary(outcome.data, auth.user.activeFamilyId));
 	} catch (err) {
 		return mapApiErrorToBffResponse(err, auth.token, cookies);
 	}
@@ -163,7 +167,10 @@ export const DELETE: RequestHandler = async ({ params, request, url, locals, coo
 	}
 
 	try {
-		await deletePerson(auth.token, personId);
+		const outcome = await deletePerson(auth.token, personId);
+		if (!outcome.applied) {
+			return pendingApprovalResponse(outcome.changeRequest);
+		}
 		return new Response(null, { status: 204 });
 	} catch (err) {
 		return mapApiErrorToBffResponse(err, auth.token, cookies);

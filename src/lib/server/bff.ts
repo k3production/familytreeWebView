@@ -2,13 +2,24 @@ import { json, type Cookies } from '@sveltejs/kit';
 import { ApiError, getCurrentUser } from '#lib/server/api.js';
 import { clearAuthCookie, revokeToken } from '#lib/server/auth.js';
 import { encodePersonId } from '#lib/server/person-id.js';
-import type { PersonResponse, SessionUser } from '#lib/types/api.js';
+import type { ChangeRequestResponse, PersonResponse, SessionUser } from '#lib/types/api.js';
 import type { BffErrorPayload, ProjectedPersonSummary } from '#lib/types/people.js';
 
 export type WriteAccessChecker = (
 	user: SessionUser | null | undefined,
 	controllerAccess?: Record<string, 'READ' | 'READ_WRITE'> | null
 ) => boolean;
+
+export function pendingApprovalResponse(changeRequest: ChangeRequestResponse): Response {
+	return json(
+		{
+			pendingApproval: true,
+			changeRequestId: changeRequest.id,
+			requestType: changeRequest.requestType
+		},
+		{ status: 202 }
+	);
+}
 
 export function assertSameOrigin(request: Request, url: URL): Response | null {
 	const origin = request.headers.get('origin');

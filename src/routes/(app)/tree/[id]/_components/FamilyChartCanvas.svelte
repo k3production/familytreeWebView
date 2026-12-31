@@ -135,7 +135,7 @@
 			yTop: number,
 			yBottom: number,
 			fillVar: string,
-			labelText: string,
+			labelText: string | null,
 			labelY: number
 		) => {
 			const rect = document.createElementNS(SVG_NS, 'rect');
@@ -146,12 +146,14 @@
 			rect.setAttribute('fill', fillVar);
 			zoneGroup.appendChild(rect);
 
-			const label = document.createElementNS(SVG_NS, 'text');
-			label.setAttribute('x', String(labelX));
-			label.setAttribute('y', String(labelY));
-			label.setAttribute('class', 'tree-zone-label');
-			label.textContent = labelText;
-			zoneGroup.appendChild(label);
+			if (labelText) {
+				const label = document.createElementNS(SVG_NS, 'text');
+				label.setAttribute('x', String(labelX));
+				label.setAttribute('y', String(labelY));
+				label.setAttribute('class', 'tree-zone-label');
+				label.textContent = labelText;
+				zoneGroup.appendChild(label);
+			}
 		};
 
 		const addDivider = (yPos: number) => {
@@ -174,13 +176,7 @@
 			);
 		}
 
-		addZone(
-			-ZONE_HALF_HEIGHT,
-			ZONE_HALF_HEIGHT,
-			'var(--color-tree-zone-current)',
-			i18n.t('tree.zone.current'),
-			-ZONE_HALF_HEIGHT + 22
-		);
+		addZone(-ZONE_HALF_HEIGHT, ZONE_HALF_HEIGHT, 'var(--color-tree-zone-current)', null, 0);
 
 		if (hasDescendants) {
 			addZone(
