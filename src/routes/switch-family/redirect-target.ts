@@ -51,11 +51,12 @@ export function resolvePostSwitchRedirectPath(
 		return isFamilyAdminContext ? sanitized : '/';
 	}
 
-	// Admin-only settings (Global Admin or Family Admin)
+	// Admin-only settings & modules (Global Admin or Family Admin)
 	if (
 		matchesRoute(pathname, '/settings/users') ||
 		matchesRoute(pathname, '/settings/additional-information') ||
-		matchesRoute(pathname, '/admin/additional-information')
+		matchesRoute(pathname, '/admin/additional-information') ||
+		matchesRoute(pathname, '/backup-restore')
 	) {
 		return isAdmin ? sanitized : '/';
 	}

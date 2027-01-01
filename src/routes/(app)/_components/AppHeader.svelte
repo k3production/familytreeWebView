@@ -40,6 +40,8 @@
 		admin: 'breadcrumb.admin',
 		families: 'breadcrumb.families',
 		'additional-information': 'breadcrumb.additionalInformation',
+		'change-requests': 'sidebar.changeRequests',
+		'backup-restore': 'sidebar.backupRestore',
 		tree: 'tree.heading'
 	};
 

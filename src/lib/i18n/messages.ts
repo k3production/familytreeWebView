@@ -820,7 +820,125 @@ const en = {
 	'changeRequests.error.alreadyReviewed': 'This change request has already been processed.',
 	'changeRequests.error.approveFailed': 'Unable to approve this change request right now.',
 	'changeRequests.error.rejectFailed': 'Unable to reject this change request right now.',
-	'changeRequests.error.cancelFailed': 'Unable to cancel this change request right now.'
+	'changeRequests.error.cancelFailed': 'Unable to cancel this change request right now.',
+	'sidebar.backupRestore': 'Backup & Restore',
+	'backup.heading': 'Backup & Restore',
+	'backup.subtitle':
+		'Download portable ZIP backups or restore family tree data safely with dry-run inspection.',
+	'backup.scope.selectorLabel': 'Backup scope',
+	'backup.scope.family': 'Single Family',
+	'backup.scope.system': 'Full System',
+	'backup.scope.activeFamilyLabel': 'Active family',
+	'backup.familyRequiredNotice':
+		'Select an active family in the sidebar first to back up or restore a single family.',
+	'backup.download.familyTitle': 'Download Family Backup',
+	'backup.download.familyDescription':
+		'Exports a ZIP archive of the active family including people, photos, relationships, custom fields, and username-to-person link hints.',
+	'backup.download.familyButton': 'Download Family Backup (.zip)',
+	'backup.download.systemTitle': 'Download Full-System Backup',
+	'backup.download.systemDescription':
+		'Exports a complete ZIP snapshot of all families, users, memberships, people, relationships, custom fields, change requests, and all photos.',
+	'backup.download.systemButton': 'Download Full-System Backup (.zip)',
+	'backup.download.preparing': 'Preparing download...',
+	'backup.download.startedHint':
+		'Your browser download is starting. Large archives with photos may take a moment to stream.',
+	'backup.restore.familyTitle': 'Restore Family Backup',
+	'backup.restore.familyDescription':
+		'Replaces the active family tree data and photos from a Single-Family ZIP archive. User accounts and memberships are preserved and re-linked by username.',
+	'backup.restore.familyButton': 'Restore Family Backup',
+	'backup.restore.systemTitle': 'Restore Full-System Backup',
+	'backup.restore.systemDescription':
+		'Replaces all families, users, memberships, people, relationships, change requests, and photos from a Full-System ZIP archive. All users must sign in again afterward.',
+	'backup.restore.systemButton': 'Restore Full System',
+	'backup.restore.fileLabel': 'Backup Archive (.zip)',
+	'backup.restore.fileHint':
+		'Select a .zip backup archive and inspect it first to verify compatibility and record counts.',
+	'backup.restore.clearFile': 'Clear',
+	'backup.restore.updateMetadataLabel':
+		'Also update the active family name and description from this backup',
+	'backup.inspect.button': 'Inspect Backup',
+	'backup.inspect.inspecting': 'Inspecting...',
+	'backup.inspect.statusMessage':
+		'Validating archive structure and checking schema compatibility without modifying any data...',
+	'backup.inspect.summaryHeading': 'Backup Inspection Summary',
+	'backup.inspect.statusCompatible': 'Compatible',
+	'backup.inspect.statusIncompatible': 'Incompatible',
+	'backup.inspect.statusScopeMismatch': 'Wrong Scope',
+	'backup.inspect.incompatibleNotice':
+		'This archive cannot be restored on the current system version.',
+	'backup.inspect.mismatchExpectedFamily':
+		'This is a Full-System archive. Switch to the Full System tab to restore it.',
+	'backup.inspect.mismatchExpectedSystem':
+		'This is a Single-Family archive. Switch to the Single Family tab to restore it.',
+	'backup.inspect.scopeLabel': 'Archive Scope',
+	'backup.inspect.sourceFamilyLabel': 'Source Family',
+	'backup.inspect.exportedAtLabel': 'Exported At',
+	'backup.inspect.schemaVersionLabel': 'Schema Version',
+	'backup.inspect.migrationNote': 'automatic migration will run',
+	'backup.inspect.contentsHeading': 'Records in Archive',
+	'backup.counts.families': 'Families',
+	'backup.counts.users': 'Users',
+	'backup.counts.memberships': 'Memberships',
+	'backup.counts.persons': 'People',
+	'backup.counts.personPhotos': 'Photos',
+	'backup.counts.parentChildRelationships': 'Parent-Child Links',
+	'backup.counts.partnershipRelationships': 'Partnerships',
+	'backup.counts.additionalFieldDefinitions': 'Custom Fields',
+	'backup.counts.personAdditionalFieldValues': 'Field Values',
+	'backup.counts.changeRequests': 'Change Requests',
+	'backup.counts.stagedPhotos': 'Staged Photos',
+	'backup.warningsHeading': 'Warnings',
+	'backup.confirm.familyTitle': 'Confirm Single-Family Restore',
+	'backup.confirm.familyWarning':
+		'This will permanently replace all people, photos, relationships, and family custom field values in the active family. User accounts and memberships will be preserved and re-linked by username.',
+	'backup.confirm.targetFamilyLabel': 'Target family',
+	'backup.confirm.updateMetadataNote':
+		'The family name and description will also be updated from the backup.',
+	'backup.confirm.systemTitle': 'Confirm Full-System Restore',
+	'backup.confirm.systemWarning':
+		'This will permanently erase and replace ALL families, users, memberships, people, photos, and change requests across the entire system. Everyone will need to sign in again.',
+	'backup.confirm.archiveSummaryHeading': 'Archive to restore',
+	'backup.confirm.systemAcknowledge':
+		'I understand this replaces all data in the entire system and requires signing in again.',
+	'backup.confirm.familyConfirmButton': 'Confirm Family Restore',
+	'backup.confirm.systemConfirmButton': 'Confirm Full-System Restore',
+	'backup.confirm.starting': 'Starting restore...',
+	'backup.job.heading': 'Restore in Progress',
+	'backup.job.statusQueued': 'Queued',
+	'backup.job.statusValidating': 'Validating Archive',
+	'backup.job.statusRestoring': 'Restoring Data',
+	'backup.job.statusCompleted': 'Completed',
+	'backup.job.statusFailed': 'Failed',
+	'backup.job.itemsProgress': 'Items processed',
+	'backup.job.doNotCloseHint':
+		'Please keep this page open while the restore runs in the background.',
+	'backup.job.pollDisconnected':
+		'Temporarily lost connection while checking restore progress. The restore may still be running on the server.',
+	'backup.job.retryCheck': 'Check Status Again',
+	'backup.result.successTitle': 'Restore Completed Successfully',
+	'backup.result.familySuccessDescription':
+		'The active family data has been restored from the backup archive.',
+	'backup.result.systemSuccessDescription':
+		'The full system has been restored from the backup archive.',
+	'backup.result.reauthNotice':
+		'Full-system restore replaced user accounts and sessions. Please sign in again to continue.',
+	'backup.result.signInAgain': 'Sign In Again',
+	'backup.result.membershipsRelinked': 'Memberships Re-linked',
+	'backup.result.migratedSchemaNote': 'Backup schema migrated automatically',
+	'backup.result.failureTitle': 'Restore Could Not Be Completed',
+	'backup.error.zipExtensionRequired': 'Please select a valid .zip backup file.',
+	'backup.error.invalidArchive':
+		'The uploaded file is not a valid or compatible backup ZIP archive.',
+	'backup.error.inspectForbidden':
+		'You do not have permission to inspect this archive (full-system archives require Global Admin access).',
+	'backup.error.inspectFailed': 'Unable to inspect the backup archive right now. Please try again.',
+	'backup.error.forbidden': 'You do not have permission to perform this restore.',
+	'backup.error.conflictInProgress':
+		'Another restore job is already running. Please wait for it to finish and try again.',
+	'backup.error.restoreFailed':
+		'The restore failed and no partial changes were kept. Please check the archive and try again.',
+	'backup.error.sessionExpired': 'Your session has expired. Please sign in again.',
+	'backup.error.network': 'Unable to reach the server. Please check your connection and try again.'
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -1650,7 +1768,125 @@ const id: Record<TranslationKey, string> = {
 	'changeRequests.error.alreadyReviewed': 'Permintaan perubahan ini sudah diproses sebelumnya.',
 	'changeRequests.error.approveFailed': 'Tidak dapat menyetujui permintaan perubahan saat ini.',
 	'changeRequests.error.rejectFailed': 'Tidak dapat menolak permintaan perubahan saat ini.',
-	'changeRequests.error.cancelFailed': 'Tidak dapat membatalkan permintaan perubahan saat ini.'
+	'changeRequests.error.cancelFailed': 'Tidak dapat membatalkan permintaan perubahan saat ini.',
+	'sidebar.backupRestore': 'Cadangan & Pemulihan',
+	'backup.heading': 'Cadangan & Pemulihan',
+	'backup.subtitle':
+		'Unduh cadangan ZIP portabel atau pulihkan data silsilah keluarga dengan aman melalui pemeriksaan awal.',
+	'backup.scope.selectorLabel': 'Cakupan cadangan',
+	'backup.scope.family': 'Satu Keluarga',
+	'backup.scope.system': 'Seluruh Sistem',
+	'backup.scope.activeFamilyLabel': 'Keluarga aktif',
+	'backup.familyRequiredNotice':
+		'Pilih keluarga aktif di bilah samping terlebih dahulu untuk mencadangkan atau memulihkan satu keluarga.',
+	'backup.download.familyTitle': 'Unduh Cadangan Keluarga',
+	'backup.download.familyDescription':
+		'Mengekspor arsip ZIP keluarga aktif termasuk anggota, foto, hubungan, kolom tambahan, dan petunjuk tautan nama pengguna.',
+	'backup.download.familyButton': 'Unduh Cadangan Keluarga (.zip)',
+	'backup.download.systemTitle': 'Unduh Cadangan Seluruh Sistem',
+	'backup.download.systemDescription':
+		'Mengekspor arsip ZIP lengkap seluruh keluarga, pengguna, keanggotaan, anggota, hubungan, kolom tambahan, permintaan perubahan, dan semua foto.',
+	'backup.download.systemButton': 'Unduh Cadangan Sistem (.zip)',
+	'backup.download.preparing': 'Menyiapkan unduhan...',
+	'backup.download.startedHint':
+		'Unduhan browser Anda sedang dimulai. Arsip besar dengan banyak foto mungkin memerlukan waktu beberapa saat.',
+	'backup.restore.familyTitle': 'Pulihkan Cadangan Keluarga',
+	'backup.restore.familyDescription':
+		'Mengganti data silsilah dan foto keluarga aktif dari arsip ZIP Satu Keluarga. Akun pengguna dan keanggotaan dipertahankan serta ditautkan ulang berdasarkan nama pengguna.',
+	'backup.restore.familyButton': 'Pulihkan Cadangan Keluarga',
+	'backup.restore.systemTitle': 'Pulihkan Cadangan Seluruh Sistem',
+	'backup.restore.systemDescription':
+		'Mengganti seluruh keluarga, pengguna, keanggotaan, anggota, hubungan, permintaan perubahan, dan foto dari arsip ZIP Seluruh Sistem. Semua pengguna harus masuk kembali setelahnya.',
+	'backup.restore.systemButton': 'Pulihkan Seluruh Sistem',
+	'backup.restore.fileLabel': 'Arsip Cadangan (.zip)',
+	'backup.restore.fileHint':
+		'Pilih arsip cadangan .zip dan periksa terlebih dahulu untuk memastikan kompatibilitas dan jumlah data.',
+	'backup.restore.clearFile': 'Hapus',
+	'backup.restore.updateMetadataLabel':
+		'Perbarui juga nama dan deskripsi keluarga aktif dari cadangan ini',
+	'backup.inspect.button': 'Periksa Cadangan',
+	'backup.inspect.inspecting': 'Memeriksa...',
+	'backup.inspect.statusMessage':
+		'Memvalidasi struktur arsip dan memeriksa kompatibilitas skema tanpa mengubah data apa pun...',
+	'backup.inspect.summaryHeading': 'Ringkasan Pemeriksaan Cadangan',
+	'backup.inspect.statusCompatible': 'Kompatibel',
+	'backup.inspect.statusIncompatible': 'Tidak Kompatibel',
+	'backup.inspect.statusScopeMismatch': 'Cakupan Tidak Cocok',
+	'backup.inspect.incompatibleNotice':
+		'Arsip ini tidak dapat dipulihkan pada versi sistem saat ini.',
+	'backup.inspect.mismatchExpectedFamily':
+		'Ini adalah arsip Seluruh Sistem. Beralih ke tab Seluruh Sistem untuk memulihkannya.',
+	'backup.inspect.mismatchExpectedSystem':
+		'Ini adalah arsip Satu Keluarga. Beralih ke tab Satu Keluarga untuk memulihkannya.',
+	'backup.inspect.scopeLabel': 'Cakupan Arsip',
+	'backup.inspect.sourceFamilyLabel': 'Keluarga Sumber',
+	'backup.inspect.exportedAtLabel': 'Diekspor Pada',
+	'backup.inspect.schemaVersionLabel': 'Versi Skema',
+	'backup.inspect.migrationNote': 'migrasi otomatis akan dijalankan',
+	'backup.inspect.contentsHeading': 'Data dalam Arsip',
+	'backup.counts.families': 'Keluarga',
+	'backup.counts.users': 'Pengguna',
+	'backup.counts.memberships': 'Keanggotaan',
+	'backup.counts.persons': 'Anggota',
+	'backup.counts.personPhotos': 'Foto',
+	'backup.counts.parentChildRelationships': 'Hubungan Orang Tua-Anak',
+	'backup.counts.partnershipRelationships': 'Pasangan',
+	'backup.counts.additionalFieldDefinitions': 'Kolom Tambahan',
+	'backup.counts.personAdditionalFieldValues': 'Nilai Kolom',
+	'backup.counts.changeRequests': 'Permintaan Perubahan',
+	'backup.counts.stagedPhotos': 'Foto Tertunda',
+	'backup.warningsHeading': 'Peringatan',
+	'backup.confirm.familyTitle': 'Konfirmasi Pemulihan Satu Keluarga',
+	'backup.confirm.familyWarning':
+		'Tindakan ini akan mengganti secara permanen seluruh anggota, foto, hubungan, dan nilai kolom tambahan pada keluarga aktif. Akun pengguna dan keanggotaan dipertahankan serta ditautkan ulang berdasarkan nama pengguna.',
+	'backup.confirm.targetFamilyLabel': 'Keluarga tujuan',
+	'backup.confirm.updateMetadataNote':
+		'Nama dan deskripsi keluarga juga akan diperbarui dari cadangan.',
+	'backup.confirm.systemTitle': 'Konfirmasi Pemulihan Seluruh Sistem',
+	'backup.confirm.systemWarning':
+		'Tindakan ini akan menghapus dan mengganti secara permanen SELURUH keluarga, pengguna, keanggotaan, anggota, foto, dan permintaan perubahan di seluruh sistem. Semua pengguna harus masuk kembali.',
+	'backup.confirm.archiveSummaryHeading': 'Arsip yang akan dipulihkan',
+	'backup.confirm.systemAcknowledge':
+		'Saya memahami tindakan ini mengganti seluruh data sistem dan memerlukan masuk ulang.',
+	'backup.confirm.familyConfirmButton': 'Konfirmasi Pemulihan Keluarga',
+	'backup.confirm.systemConfirmButton': 'Konfirmasi Pemulihan Sistem',
+	'backup.confirm.starting': 'Memulai pemulihan...',
+	'backup.job.heading': 'Pemulihan Sedang Berlangsung',
+	'backup.job.statusQueued': 'Dalam Antrean',
+	'backup.job.statusValidating': 'Memvalidasi Arsip',
+	'backup.job.statusRestoring': 'Memulihkan Data',
+	'backup.job.statusCompleted': 'Selesai',
+	'backup.job.statusFailed': 'Gagal',
+	'backup.job.itemsProgress': 'Item diproses',
+	'backup.job.doNotCloseHint':
+		'Harap biarkan halaman ini tetap terbuka selama pemulihan berjalan di latar belakang.',
+	'backup.job.pollDisconnected':
+		'Koneksi terputus sementara saat memeriksa progres pemulihan. Proses mungkin masih berjalan di server.',
+	'backup.job.retryCheck': 'Periksa Status Lagi',
+	'backup.result.successTitle': 'Pemulihan Berhasil Diselesaikan',
+	'backup.result.familySuccessDescription':
+		'Data keluarga aktif telah berhasil dipulihkan dari arsip cadangan.',
+	'backup.result.systemSuccessDescription':
+		'Seluruh sistem telah berhasil dipulihkan dari arsip cadangan.',
+	'backup.result.reauthNotice':
+		'Pemulihan seluruh sistem telah mengganti akun pengguna dan sesi. Silakan masuk kembali untuk melanjutkan.',
+	'backup.result.signInAgain': 'Masuk Kembali',
+	'backup.result.membershipsRelinked': 'Keanggotaan Ditautkan Ulang',
+	'backup.result.migratedSchemaNote': 'Skema cadangan dimigrasi secara otomatis',
+	'backup.result.failureTitle': 'Pemulihan Tidak Dapat Diselesaikan',
+	'backup.error.zipExtensionRequired': 'Harap pilih berkas cadangan .zip yang valid.',
+	'backup.error.invalidArchive':
+		'Berkas yang diunggah bukan arsip cadangan ZIP yang valid atau kompatibel.',
+	'backup.error.inspectForbidden':
+		'Anda tidak memiliki izin untuk memeriksa arsip ini (arsip seluruh sistem memerlukan akses Admin Global).',
+	'backup.error.inspectFailed': 'Tidak dapat memeriksa arsip cadangan saat ini. Silakan coba lagi.',
+	'backup.error.forbidden': 'Anda tidak memiliki izin untuk menjalankan pemulihan ini.',
+	'backup.error.conflictInProgress':
+		'Proses pemulihan lain sedang berjalan. Harap tunggu hingga selesai lalu coba lagi.',
+	'backup.error.restoreFailed':
+		'Pemulihan gagal dan tidak ada perubahan sebagian yang disimpan. Periksa arsip lalu coba lagi.',
+	'backup.error.sessionExpired': 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+	'backup.error.network': 'Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.'
 };
 
 export const MESSAGES: Record<Locale, Record<TranslationKey, string>> = {

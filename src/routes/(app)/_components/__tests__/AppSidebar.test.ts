@@ -21,9 +21,10 @@ describe('AppSidebar role and context scoping', () => {
 		expect(screen.queryByRole('link', { name: /Additional Information/i })).not.toBeInTheDocument();
 		expect(screen.queryByRole('link', { name: /Import/i })).not.toBeInTheDocument();
 		expect(screen.queryByRole('link', { name: /Change Requests/i })).not.toBeInTheDocument();
+		expect(screen.queryByRole('link', { name: /Backup & Restore/i })).not.toBeInTheDocument();
 	});
 
-	it('shows Families, Users, and Additional Info (but not Import or Change Requests) for Global Admin in Global Administration', () => {
+	it('shows Families, Users, Additional Info, and Backup & Restore (but not Import or Change Requests) for Global Admin in Global Administration', () => {
 		render(AppSidebarTestHost, {
 			isGlobalAdmin: true,
 			userRole: 'ADMIN',
@@ -35,11 +36,12 @@ describe('AppSidebar role and context scoping', () => {
 		expect(screen.getByRole('link', { name: /Families/i })).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: /Users/i })).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: /Additional Information/i })).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /Backup & Restore/i })).toBeInTheDocument();
 		expect(screen.queryByRole('link', { name: /Import/i })).not.toBeInTheDocument();
 		expect(screen.queryByRole('link', { name: /Change Requests/i })).not.toBeInTheDocument();
 	});
 
-	it('treats Global Admin inside a family as Family Admin (no Families link, Import shown)', () => {
+	it('treats Global Admin inside a family as Family Admin (no Families link, Import and Backup & Restore shown)', () => {
 		render(AppSidebarTestHost, {
 			isGlobalAdmin: true,
 			userRole: 'ADMIN',
@@ -51,6 +53,7 @@ describe('AppSidebar role and context scoping', () => {
 		expect(screen.getByRole('link', { name: /Users/i })).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: /Additional Information/i })).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: /Import/i })).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /Backup & Restore/i })).toBeInTheDocument();
 	});
 
 	it('hides Families for FAMILY_ADMIN', () => {
@@ -66,6 +69,7 @@ describe('AppSidebar role and context scoping', () => {
 		expect(screen.getByRole('link', { name: /Additional Information/i })).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: /Import/i })).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: /Change Requests/i })).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /Backup & Restore/i })).toBeInTheDocument();
 		expect(screen.queryByTestId('pending-change-requests-badge')).not.toBeInTheDocument();
 	});
 

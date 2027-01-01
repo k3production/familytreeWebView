@@ -62,6 +62,23 @@ describe('resolvePostSwitchRedirectPath', () => {
 		);
 	});
 
+	it('allows /backup-restore for global admin in both global and family contexts and for family admin', () => {
+		const globalAdmin = makeUser({ activeFamilyId: null });
+		const familyContextAdmin = makeUser({ activeFamilyId: 2 });
+		const familyAdmin = makeUser({
+			username: 'fadmin',
+			role: 'FAMILY_ADMIN',
+			globalAdmin: false,
+			activeFamilyId: 2,
+			authorities: ['ROLE_FAMILY_ADMIN']
+		});
+		expect(resolvePostSwitchRedirectPath('/backup-restore', globalAdmin)).toBe('/backup-restore');
+		expect(resolvePostSwitchRedirectPath('/backup-restore', familyContextAdmin)).toBe(
+			'/backup-restore'
+		);
+		expect(resolvePostSwitchRedirectPath('/backup-restore', familyAdmin)).toBe('/backup-restore');
+	});
+
 	it('redirects away from admin pages when a user switches to a family where they have USER role', () => {
 		const regularUser = makeUser({
 			username: 'alice',
@@ -76,6 +93,7 @@ describe('resolvePostSwitchRedirectPath', () => {
 		);
 		expect(resolvePostSwitchRedirectPath('/settings/import', regularUser)).toBe('/');
 		expect(resolvePostSwitchRedirectPath('/change-requests', regularUser)).toBe('/');
+		expect(resolvePostSwitchRedirectPath('/backup-restore', regularUser)).toBe('/');
 		expect(resolvePostSwitchRedirectPath('/people/add', regularUser)).toBe('/');
 	});
 

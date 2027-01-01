@@ -2,6 +2,10 @@ import { SPRING_API_BASE_URL } from '$app/env/private';
 import type {
 	AdditionalFieldResponse,
 	AuthTokenResponse,
+	BackupInspectResponse,
+	BackupJobResponse,
+	BackupRestoreOutcome,
+	BackupRestoreResponse,
 	ChangePasswordRequest,
 	ChangeRequestResponse,
 	ChangeRequestStatus,
@@ -37,6 +41,9 @@ import type {
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const IMPORT_TIMEOUT_MS = 60_000;
+const BACKUP_INSPECT_TIMEOUT_MS = 120_000;
+const BACKUP_RESTORE_SUBMIT_TIMEOUT_MS = 120_000;
+const BACKUP_EXPORT_TIMEOUT_MS = 15 * 60 * 1000;
 
 export class ApiError extends Error {
 	readonly status: number;
@@ -758,4 +765,155 @@ export async function fetchStagedPhotoBinary(
 	const contentType = response.headers.get('content-type') ?? 'application/octet-stream';
 	const body = await response.arrayBuffer();
 	return { contentType, body };
+}
+
+export interface BackupExportStreamResult {
+	body: ReadableStream<Uint8Array>;
+	contentType: string;
+	contentDisposition: string | null;
+	contentLength: string | null;
+}
+
+async function fetchBackupExportStream(
+	token: string,
+	path: '/backups/family' | '/backups/system'
+): Promise<BackupExportStreamResult> {
+	const response = await fetch(`${getApiBaseUrl()}${path}`, {
+		method: 'GET',
+		headers: {
+			Authorization: `Bearer ${token}`,
+			Accept: 'application/zip, application/octet-stream'
+		},
+		signal: AbortSignal.timeout(BACKUP_EXPORT_TIMEOUT_MS)
+	});
+
+	if (!response.ok) {
+		let problem: ProblemDetail | null = null;
+		try {
+			const parsed = (await response.json()) as ProblemDetail;
+			if (parsed && typeof parsed === 'object') {
+				problem = parsed;
+			}
+		} catch {
+			// Ignore non-JSON error bodies
+		}
+		const message =
+			problem?.detail || problem?.title || `Backup export failed with status ${response.status}`;
+		throw new ApiError(response.status, message, problem);
+	}
+
+	if (!response.body) {
+		throw new ApiError(502, 'Backup export returned an empty stream.');
+	}
+
+	return {
+		body: response.body,
+		contentType: response.headers.get('content-type') ?? 'application/zip',
+		contentDisposition: response.headers.get('content-disposition'),
+		contentLength: response.headers.get('content-length')
+	};
+}
+
+export async function exportFamilyBackupStream(token: string): Promise<BackupExportStreamResult> {
+	return fetchBackupExportStream(token, '/backups/family');
+}
+
+export async function exportSystemBackupStream(token: string): Promise<BackupExportStreamResult> {
+	return fetchBackupExportStream(token, '/backups/system');
+}
+
+export async function inspectBackupArchive(
+	token: string,
+	file: File
+): Promise<BackupInspectResponse> {
+	const formData = new FormData();
+	formData.set('file', file, file.name);
+
+	return apiRequest<BackupInspectResponse>('/backups/inspect', {
+		method: 'POST',
+		body: formData,
+		token,
+		timeoutMs: BACKUP_INSPECT_TIMEOUT_MS
+	});
+}
+
+function toBackupRestoreOutcome(status: number, data: unknown): BackupRestoreOutcome {
+	if (
+		status === 202 ||
+		(typeof data === 'object' && data !== null && 'jobId' in data && 'status' in data)
+	) {
+		return {
+			async: true,
+			job: data as BackupJobResponse
+		};
+	}
+	return {
+		async: false,
+		result: data as BackupRestoreResponse
+	};
+}
+
+export interface FamilyBackupRestoreOptions {
+	updateFamilyMetadata?: boolean;
+	async?: boolean;
+}
+
+export async function restoreFamilyBackup(
+	token: string,
+	file: File,
+	options: FamilyBackupRestoreOptions = {}
+): Promise<BackupRestoreOutcome> {
+	const formData = new FormData();
+	formData.set('file', file, file.name);
+
+	const params = new URLSearchParams();
+	if (options.updateFamilyMetadata !== undefined) {
+		params.set('updateFamilyMetadata', String(options.updateFamilyMetadata));
+	}
+	params.set('async', String(options.async ?? true));
+
+	const { status, data } = await apiRequestWithStatus<BackupJobResponse | BackupRestoreResponse>(
+		`/backups/family/restore?${params.toString()}`,
+		{
+			method: 'POST',
+			body: formData,
+			token,
+			timeoutMs: BACKUP_RESTORE_SUBMIT_TIMEOUT_MS
+		}
+	);
+	return toBackupRestoreOutcome(status, data);
+}
+
+export interface SystemBackupRestoreOptions {
+	async?: boolean;
+}
+
+export async function restoreSystemBackup(
+	token: string,
+	file: File,
+	options: SystemBackupRestoreOptions = {}
+): Promise<BackupRestoreOutcome> {
+	const formData = new FormData();
+	formData.set('file', file, file.name);
+
+	const params = new URLSearchParams();
+	params.set('async', String(options.async ?? true));
+
+	const { status, data } = await apiRequestWithStatus<BackupJobResponse | BackupRestoreResponse>(
+		`/backups/system/restore?${params.toString()}`,
+		{
+			method: 'POST',
+			body: formData,
+			token,
+			timeoutMs: BACKUP_RESTORE_SUBMIT_TIMEOUT_MS
+		}
+	);
+	return toBackupRestoreOutcome(status, data);
+}
+
+export async function getBackupJob(token: string, jobId: string): Promise<BackupJobResponse> {
+	return apiRequest<BackupJobResponse>(`/backups/jobs/${encodeURIComponent(jobId)}`, {
+		method: 'GET',
+		token
+	});
 }

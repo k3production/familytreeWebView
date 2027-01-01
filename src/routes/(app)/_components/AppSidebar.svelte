@@ -55,6 +55,7 @@
 	const additionalInfoHref = '/settings/additional-information';
 	const importHref = '/settings/import';
 	const changeRequestsHref = '/change-requests';
+	const backupRestoreHref = '/backup-restore';
 	const searchPeopleHref = '/people/search';
 	const addPersonHref = '/people/add';
 	const isFamiliesActive = $derived(page.url.pathname.startsWith(familiesHref));
@@ -63,6 +64,7 @@
 	const isSettingsSectionActive = $derived(page.url.pathname.startsWith('/settings'));
 	const isImportActive = $derived(page.url.pathname.startsWith(importHref));
 	const isChangeRequestsActive = $derived(page.url.pathname.startsWith(changeRequestsHref));
+	const isBackupRestoreActive = $derived(page.url.pathname.startsWith(backupRestoreHref));
 	const isPeopleSectionActive = $derived(page.url.pathname.startsWith('/people'));
 	const isSearchPeopleActive = $derived(page.url.pathname.startsWith(searchPeopleHref));
 	const isAddPersonActive = $derived(page.url.pathname.startsWith(addPersonHref));
@@ -84,6 +86,9 @@
 	);
 	const isChangeRequestsPending = $derived(
 		!isChangeRequestsActive && (pendingPathname?.startsWith(changeRequestsHref) ?? false)
+	);
+	const isBackupRestorePending = $derived(
+		!isBackupRestoreActive && (pendingPathname?.startsWith(backupRestoreHref) ?? false)
 	);
 	const isSearchPeoplePending = $derived(
 		!isSearchPeopleActive && (pendingPathname?.startsWith(searchPeopleHref) ?? false)
@@ -361,6 +366,38 @@
 								></i>
 							{/if}
 						</span>
+					</a>
+				</li>
+			{/if}
+
+			{#if canAccessSettings}
+				<li>
+					<a
+						href={resolve('/(app)/backup-restore')}
+						onclick={onclose}
+						aria-current={isBackupRestoreActive ? 'page' : undefined}
+						class={cn(
+							'flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-lg font-medium transition-colors focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden motion-reduce:transition-none',
+							isBackupRestoreActive
+								? 'border-brand-primary bg-brand-primary text-white'
+								: 'border-transparent text-brand-ink hover:border-brand-border hover:bg-brand-surface'
+						)}
+					>
+						<span class="flex min-w-0 items-center gap-3">
+							<i
+								class="bi bi-archive shrink-0 text-xl {isBackupRestoreActive
+									? 'text-white'
+									: 'text-brand-primary'}"
+								aria-hidden="true"
+							></i>
+							<span class="truncate">{i18n.t('sidebar.backupRestore')}</span>
+						</span>
+						{#if isBackupRestorePending}
+							<i
+								class="bi bi-arrow-repeat inline-block shrink-0 animate-spin text-base leading-none text-brand-primary motion-reduce:animate-none"
+								aria-hidden="true"
+							></i>
+						{/if}
 					</a>
 				</li>
 			{/if}

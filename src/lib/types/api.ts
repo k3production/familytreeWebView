@@ -329,3 +329,65 @@ export interface ReviewChangeRequestRequest {
 
 export type MutationOutcome<T> =
 	{ applied: true; data: T } | { applied: false; changeRequest: ChangeRequestResponse };
+
+export type BackupScope = 'SINGLE_FAMILY' | 'ALL_FAMILIES';
+
+export type BackupJobStatus = 'QUEUED' | 'VALIDATING' | 'RESTORING' | 'COMPLETED' | 'FAILED';
+
+export interface BackupCounts {
+	families?: number;
+	users?: number;
+	memberships?: number;
+	additionalFieldDefinitions?: number;
+	persons?: number;
+	personAdditionalFieldValues?: number;
+	personPhotos?: number;
+	parentChildRelationships?: number;
+	partnershipRelationships?: number;
+	changeRequests?: number;
+	stagedPhotos?: number;
+}
+
+export interface BackupInspectResponse {
+	scope: BackupScope;
+	sourceSchemaVersion: number;
+	currentSchemaVersion: number;
+	migrationRequired: boolean;
+	compatible: boolean;
+	liquibaseChangelog?: string | null;
+	exportedAt?: string | null;
+	sourceFamilyId?: number | null;
+	sourceFamilyName?: string | null;
+	counts?: BackupCounts | null;
+	warnings?: string[] | null;
+	incompatibilityReason?: string | null;
+}
+
+export interface BackupRestoreResponse {
+	scope: BackupScope;
+	targetFamilyId?: number | null;
+	sourceSchemaVersion: number;
+	targetSchemaVersion: number;
+	reauthenticationRequired: boolean;
+	restoredCounts?: BackupCounts | null;
+	membershipsRelinked?: number | null;
+	warnings?: string[] | null;
+}
+
+export interface BackupJobResponse {
+	jobId: string;
+	scope: BackupScope;
+	targetFamilyId?: number | null;
+	status: BackupJobStatus;
+	phase?: string | null;
+	processedItems?: number | null;
+	totalItems?: number | null;
+	createdAt?: string | null;
+	startedAt?: string | null;
+	completedAt?: string | null;
+	result?: BackupRestoreResponse | null;
+	errorMessage?: string | null;
+}
+
+export type BackupRestoreOutcome =
+	{ async: true; job: BackupJobResponse } | { async: false; result: BackupRestoreResponse };
