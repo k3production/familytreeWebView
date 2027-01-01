@@ -135,7 +135,7 @@
 </script>
 
 {#if selectedPerson}
-	{@const details = formatPersonDisambiguation(selectedPerson)}
+	{@const details = formatPersonDisambiguation(selectedPerson, i18n.t('common.aboutYearPrefix'))}
 	<div
 		class="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-brand-primary bg-brand-surface px-3 py-2"
 	>
@@ -196,7 +196,10 @@
 				{:else if results.length > 0}
 					<ul class="flex flex-col gap-1" role="listbox">
 						{#each results as person (person.id)}
-							{@const details = formatPersonDisambiguation(person)}
+							{@const details = formatPersonDisambiguation(
+								person,
+								i18n.t('common.aboutYearPrefix')
+							)}
 							<li>
 								<button
 									type="button"

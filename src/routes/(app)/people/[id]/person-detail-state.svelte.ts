@@ -481,6 +481,43 @@ export class PersonDetailState {
 		this.suggestionErrorKeys = nextErrorKeys;
 	}
 
+	private removeCompetingParentSuggestions(childId: number): void {
+		const competingIds = this.suggestions
+			.filter(
+				(s) => (s.kind === 'ADD_PARENT' || s.kind === 'ADD_CHILD') && s.targetPerson.id === childId
+			)
+			.map((s) => s.id);
+		for (const id of competingIds) {
+			this.removeSuggestionById(id);
+		}
+	}
+
+	private getAmbiguousParentChildIds(): Set<number> {
+		const counts = createNumberMap<number>();
+		for (const s of this.suggestions) {
+			if (s.kind === 'ADD_PARENT' || s.kind === 'ADD_CHILD') {
+				counts.set(s.targetPerson.id, (counts.get(s.targetPerson.id) ?? 0) + 1);
+			}
+		}
+		const ambiguous = createNumberSet();
+		for (const [childId, count] of counts) {
+			if (count > 1) ambiguous.add(childId);
+		}
+		return ambiguous;
+	}
+
+	get unambiguousSuggestionCount(): number {
+		const ambiguous = this.getAmbiguousParentChildIds();
+		let count = 0;
+		for (const s of this.suggestions) {
+			if ((s.kind === 'ADD_PARENT' || s.kind === 'ADD_CHILD') && ambiguous.has(s.targetPerson.id)) {
+				continue;
+			}
+			count += 1;
+		}
+		return count;
+	}
+
 	private pruneSatisfiedSuggestions(): void {
 		const parentIds = createNumberSet();
 		for (const p of this.initialParents) parentIds.add(p.person.id);
@@ -491,7 +528,10 @@ export class PersonDetailState {
 
 		this.suggestions = this.suggestions.filter((s) => {
 			if (s.scope !== 'DIRECT') return true;
-			if (s.kind === 'ADD_PARENT') return !parentIds.has(s.sourcePerson.id);
+			if (s.kind === 'ADD_PARENT') {
+				if (parentIds.size >= 2 && s.targetPerson.id === this.personId) return false;
+				return !parentIds.has(s.sourcePerson.id);
+			}
 			if (s.kind === 'ADD_CHILD') return !childIds.has(s.targetPerson.id);
 			const otherId = s.sourcePerson.id === this.personId ? s.targetPerson.id : s.sourcePerson.id;
 			return !partnerIds.has(otherId);
@@ -615,6 +655,9 @@ export class PersonDetailState {
 			}
 
 			this.removeSuggestionById(suggestionId);
+			if (suggestion.kind === 'ADD_PARENT' || suggestion.kind === 'ADD_CHILD') {
+				this.removeCompetingParentSuggestions(suggestion.targetPerson.id);
+			}
 			this.suggestionBannerKey = 'people.detail.suggestions.appliedSuccess';
 			const addedDirectParent =
 				suggestion.scope === 'DIRECT' &&
@@ -659,7 +702,16 @@ export class PersonDetailState {
 
 	acceptAllSuggestions = async (): Promise<void> => {
 		if (!this.canEditRelationships || !this.hasActiveFamily || this.applyingAllSuggestions) return;
-		const ids = this.suggestions.map((s) => s.id);
+		const ambiguousChildIds = this.getAmbiguousParentChildIds();
+		const ids = this.suggestions
+			.filter(
+				(s) =>
+					!(
+						(s.kind === 'ADD_PARENT' || s.kind === 'ADD_CHILD') &&
+						ambiguousChildIds.has(s.targetPerson.id)
+					)
+			)
+			.map((s) => s.id);
 		if (ids.length === 0) return;
 
 		this.applyingAllSuggestions = true;

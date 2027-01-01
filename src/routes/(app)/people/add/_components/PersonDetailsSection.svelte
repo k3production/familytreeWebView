@@ -97,7 +97,7 @@
 			<p class="mt-1 text-base">{i18n.t('people.add.duplicate.description')}</p>
 			<ul class="mt-2 list-disc space-y-1 pl-5 text-base">
 				{#each pageState.duplicateMatches as match (match.id)}
-					{@const details = formatPersonDisambiguation(match)}
+					{@const details = formatPersonDisambiguation(match, i18n.t('common.aboutYearPrefix'))}
 					<li>
 						<span class="font-semibold">{match.fullName}</span>
 						{#if details}

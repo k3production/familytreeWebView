@@ -131,7 +131,47 @@ describe('computeFanChartLayout', () => {
 		const wedge = layout.wedges[0];
 		expect(wedge.labelLines.join(' ')).toBe(longName);
 		expect(wedge.labelLines.join(' ')).not.toContain('…');
-		expect(wedge.outerRadius - wedge.innerRadius).toBeGreaterThanOrEqual(110);
+		const longestLine = Math.max(...wedge.labelLines.map((l) => l.length));
+		expect(wedge.outerRadius - wedge.innerRadius).toBeGreaterThanOrEqual(
+			Math.ceil(longestLine * (wedge.labelFontSize * 0.86) + 34)
+		);
+		expect(layout.centerNode!.radius).toBeGreaterThan(76);
 		expect(wrapFullName(longName, 2, 16)).toHaveLength(2);
+	});
+
+	it('gives childless siblings a readable minimum angular floor alongside large branches', () => {
+		const nodes = [
+			makeNode('root', 'Root', 0, 0),
+			makeNode('childless', 'Childless Sibling', 1, 1),
+			makeNode('bigParent', 'Big Branch', 1, 2)
+		];
+		const edges = [
+			{ parentId: 'root', childId: 'childless' },
+			{ parentId: 'root', childId: 'bigParent' }
+		];
+
+		// Add 60 grandchildren under bigParent so raw leaf ratio would be 1/61 (~0.103 rad)
+		for (let i = 0; i < 60; i++) {
+			const id = `gc${i}`;
+			nodes.push(makeNode(id, `Grandchild ${i}`, 2, 10 + i));
+			edges.push({ parentId: 'bigParent', childId: id });
+		}
+
+		const layout = computeFanChartLayout({
+			rootPersonId: 'root',
+			upDepth: 5,
+			downDepth: 5,
+			maxDepth: 20,
+			nodes,
+			parentChildEdges: edges,
+			partnershipEdges: []
+		});
+
+		const childlessWedge = layout.wedges.find((w) => w.person.id === 'childless')!;
+		const innerArcPx =
+			(childlessWedge.innerRadius + 14) * (childlessWedge.endAngle - childlessWedge.startAngle);
+		// Must be boosted well above the raw 1/61 share to stay readable
+		expect(innerArcPx).toBeGreaterThanOrEqual(25);
+		expect(childlessWedge.labelFontSize).toBeGreaterThanOrEqual(11);
 	});
 });

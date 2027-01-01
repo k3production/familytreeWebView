@@ -161,4 +161,103 @@ describe('adaptTreeToFamilyChart', () => {
 
 		expect(adapted.partnershipMap.get(partnershipKey('budi', 'ex'))?.status).toBe('EX_SPOUSE');
 	});
+
+	it('groups children under their placed spouse side for multi-spouse parents (Wife1 left, Wife2 right)', () => {
+		const tree: ProjectedFamilyTree = {
+			rootPersonId: 'h',
+			upDepth: 5,
+			downDepth: 5,
+			maxDepth: 20,
+			nodes: [
+				{
+					id: 'h',
+					fullName: 'Husband',
+					alias: null,
+					sex: 'M',
+					birthYear: '1970',
+					deathYear: null,
+					isDeceased: false,
+					generationOffset: 0,
+					birthOrder: 0
+				},
+				{
+					id: 'w1',
+					fullName: 'Wife 1',
+					alias: null,
+					sex: 'F',
+					birthYear: '1972',
+					deathYear: null,
+					isDeceased: false,
+					generationOffset: 0,
+					birthOrder: 1
+				},
+				{
+					id: 'w2',
+					fullName: 'Wife 2',
+					alias: null,
+					sex: 'F',
+					birthYear: '1975',
+					deathYear: null,
+					isDeceased: false,
+					generationOffset: 0,
+					birthOrder: 2
+				},
+				{
+					id: 'cFromW2Older',
+					fullName: 'Child W2 Older',
+					alias: null,
+					sex: 'M',
+					birthYear: '1995',
+					deathYear: null,
+					isDeceased: false,
+					generationOffset: 1,
+					birthOrder: 3
+				},
+				{
+					id: 'cFromW1Younger',
+					fullName: 'Child W1 Younger',
+					alias: null,
+					sex: 'F',
+					birthYear: '1998',
+					deathYear: null,
+					isDeceased: false,
+					generationOffset: 1,
+					birthOrder: 4
+				}
+			],
+			parentChildEdges: [
+				{ parentId: 'h', childId: 'cFromW2Older' },
+				{ parentId: 'w2', childId: 'cFromW2Older' },
+				{ parentId: 'h', childId: 'cFromW1Younger' },
+				{ parentId: 'w1', childId: 'cFromW1Younger' }
+			],
+			partnershipEdges: [
+				{
+					personAId: 'h',
+					personBId: 'w1',
+					status: 'SPOUSE',
+					startDate: '1994-01-01',
+					endDate: null
+				},
+				{
+					personAId: 'h',
+					personBId: 'w2',
+					status: 'SPOUSE',
+					startDate: '1996-01-01',
+					endDate: null
+				}
+			]
+		};
+
+		const adapted = adaptTreeToFamilyChart(tree);
+		const husbandDatum = adapted.data.find((d) => d.id === 'h')!;
+		// Wife1 is placed left (slot 0) and Wife2 right (slot 2), so Wife1's child precedes Wife2's child
+		expect(husbandDatum.rels.children).toEqual(['cFromW1Younger', 'cFromW2Older']);
+
+		const childDatums = adapted.data.filter((d) => d.id.startsWith('cFrom'));
+		expect([...childDatums].sort(compareFamilyChartChildren).map((d) => d.id)).toEqual([
+			'cFromW1Younger',
+			'cFromW2Older'
+		]);
+	});
 });

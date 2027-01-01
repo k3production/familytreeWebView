@@ -11,6 +11,7 @@ export const ALLOWED_PHOTO_MIME_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 const YEAR_ONLY_PATTERN = /^\d{4}$/;
+const APPROXIMATE_YEAR_PATTERN = /^(\d{4})~$/;
 const FULL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DMY_DATE_PATTERN = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
 
@@ -20,6 +21,23 @@ export function formatIsoToDmy(value: string): string {
 		return value;
 	}
 	return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function isApproximateYearDate(value: string): boolean {
+	return APPROXIMATE_YEAR_PATTERN.test(value.trim());
+}
+
+export function formatFlexibleDateDisplay(value: string, aboutPrefix = 'About'): string {
+	const trimmed = value.trim();
+	if (!trimmed) return '';
+	const approxMatch = APPROXIMATE_YEAR_PATTERN.exec(trimmed);
+	if (approxMatch) {
+		return `${aboutPrefix} ${approxMatch[1]}`;
+	}
+	if (FULL_DATE_PATTERN.test(trimmed)) {
+		return formatIsoToDmy(trimmed);
+	}
+	return trimmed;
 }
 
 export function parseDmyToIso(raw: string): string | null {
@@ -56,7 +74,8 @@ export function isFullIsoDate(value: string): boolean {
 }
 
 export function isYearOnlyDate(value: string): boolean {
-	return YEAR_ONLY_PATTERN.test(value.trim());
+	const trimmed = value.trim();
+	return YEAR_ONLY_PATTERN.test(trimmed) || APPROXIMATE_YEAR_PATTERN.test(trimmed);
 }
 
 export function validateFlexibleDate(
@@ -71,8 +90,9 @@ export function validateFlexibleDate(
 	const todayIso = getTodayIsoDate(now);
 	const currentYear = now.getFullYear();
 
-	if (YEAR_ONLY_PATTERN.test(value)) {
-		const year = Number(value);
+	const approxMatch = APPROXIMATE_YEAR_PATTERN.exec(value);
+	if (YEAR_ONLY_PATTERN.test(value) || approxMatch) {
+		const year = Number(approxMatch ? approxMatch[1] : value);
 		if (year < 1) {
 			return 'people.add.error.invalidDateFormat';
 		}
@@ -179,13 +199,20 @@ export function mergeAndDedupePersonResults(
 	return merged;
 }
 
-export function formatPersonDisambiguation(person: ProjectedPersonSummary): string {
+export function formatPersonDisambiguation(
+	person: ProjectedPersonSummary,
+	aboutPrefix?: string
+): string {
 	const parts: string[] = [];
 	if (person.alias) {
 		parts.push(`"${person.alias}"`);
 	}
 	if (person.dateOfBirth) {
-		parts.push(person.dateOfBirth);
+		parts.push(
+			isApproximateYearDate(person.dateOfBirth)
+				? formatFlexibleDateDisplay(person.dateOfBirth, aboutPrefix ?? 'About')
+				: person.dateOfBirth
+		);
 	}
 	if (person.sex) {
 		parts.push(person.sex);

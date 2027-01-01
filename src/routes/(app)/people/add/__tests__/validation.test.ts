@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	formatFlexibleDateDisplay,
 	formatIsoToDmy,
 	formatPersonDisambiguation,
+	isApproximateYearDate,
 	isDateRangeInvalid,
 	mergeAndDedupePersonResults,
 	parseDmyToIso,
@@ -17,11 +19,20 @@ describe('validation helpers', () => {
 		expect(validateFlexibleDate('', fixedNow)).toBeNull();
 		expect(validateFlexibleDate('1985-04-12', fixedNow)).toBeNull();
 		expect(validateFlexibleDate('1985', fixedNow)).toBeNull();
+		expect(validateFlexibleDate('1985~', fixedNow)).toBeNull();
 		expect(validateFlexibleDate('2026-12-29', fixedNow)).toBeNull();
 		expect(validateFlexibleDate('2026', fixedNow)).toBeNull();
+		expect(validateFlexibleDate('2026~', fixedNow)).toBeNull();
 
 		expect(validateFlexibleDate('2027-01-01', fixedNow)).toBe('people.add.error.futureDate');
 		expect(validateFlexibleDate('2027', fixedNow)).toBe('people.add.error.futureDate');
+		expect(validateFlexibleDate('2027~', fixedNow)).toBe('people.add.error.futureDate');
+		expect(validateFlexibleDate('~1985', fixedNow)).toBe('people.add.error.invalidDateFormat');
+		expect(isApproximateYearDate('1990~')).toBe(true);
+		expect(isApproximateYearDate('1990')).toBe(false);
+		expect(formatFlexibleDateDisplay('1990~', 'About')).toBe('About 1990');
+		expect(formatFlexibleDateDisplay('1990~', 'Sekitar')).toBe('Sekitar 1990');
+		expect(formatFlexibleDateDisplay('1985-12-29', 'About')).toBe('29/12/1985');
 		expect(validateFlexibleDate('2024-02-30', fixedNow)).toBe('people.add.error.invalidDateFormat');
 		expect(validateFlexibleDate('1985-13-01', fixedNow)).toBe('people.add.error.invalidDateFormat');
 		expect(validateFlexibleDate('85', fixedNow)).toBe('people.add.error.invalidDateFormat');
@@ -48,6 +59,8 @@ describe('validation helpers', () => {
 		expect(isDateRangeInvalid('1980-05-01', '1980-04-30')).toBe(true);
 		expect(isDateRangeInvalid('1980-05-01', '1980-05-01')).toBe(false);
 		expect(isDateRangeInvalid('1980', '1979')).toBe(true);
+		expect(isDateRangeInvalid('1980~', '1979~')).toBe(true);
+		expect(isDateRangeInvalid('1980~', '1980')).toBe(false);
 		expect(isDateRangeInvalid('1980', '1980-01-01')).toBe(false);
 		expect(isDateRangeInvalid('', '1980-01-01')).toBe(false);
 	});

@@ -743,12 +743,107 @@ describe('PersonDetailView component flows', () => {
 		).toBe('1970');
 		expect(yearOnlyBtn).toHaveAttribute('aria-pressed', 'true');
 
-		// Cancel edit -> value reverts to '1970-05-01' and mode reverts back to Exact Date ('01/05/1970')
+		// Cancel edit -> returns to clean read-only mode showing '01/05/1970' without mode toggle buttons
 		await fireEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
 
 		expect(
 			screen.getByLabelText<HTMLInputElement>(/Date of Birth/i, { selector: 'input' }).value
 		).toBe('01/05/1970');
-		expect(yearOnlyBtn).toHaveAttribute('aria-pressed', 'false');
+		expect(screen.queryByRole('group', { name: /Date of Birth/i })).not.toBeInTheDocument();
+
+		// Re-entering edit mode confirms mode reverted back to Exact Date
+		await fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }));
+		const reopenedGroup = screen.getByRole('group', { name: /Date of Birth/i });
+		expect(reopenedGroup.querySelectorAll('button')[1]).toHaveAttribute('aria-pressed', 'false');
+	});
+
+	it('renders approximate year cleanly as About YYYY in read-only mode and toggles checkbox in edit mode', async () => {
+		const state = new PersonDetailState({
+			person: { ...basePerson, dateOfBirth: '1990~' },
+			parents: baseParents,
+			children: baseChildren,
+			partnerships: basePartnerships,
+			api: createMockApi()
+		});
+		render(PersonDetailTestHost, { state });
+
+		// Read-only mode: clean "About 1990" without mode toggle or checkbox
+		expect(
+			screen.getByLabelText<HTMLInputElement>(/Date of Birth/i, { selector: 'input' }).value
+		).toBe('About 1990');
+		expect(screen.queryByRole('checkbox', { name: /Approximate year/i })).not.toBeInTheDocument();
+
+		// Enter edit mode: Year Only is active, digits are '1990', Approximate checkbox is checked
+		await fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }));
+		expect(
+			screen.getByLabelText<HTMLInputElement>(/Date of Birth/i, { selector: 'input' }).value
+		).toBe('1990');
+		const approxCheckbox = screen.getByRole<HTMLInputElement>('checkbox', {
+			name: /Approximate year/i
+		});
+		expect(approxCheckbox.checked).toBe(true);
+
+		// Uncheck approximate -> state.dateOfBirth becomes '1990'
+		await fireEvent.click(approxCheckbox);
+		expect(state.dateOfBirth).toBe('1990');
+
+		// Re-check approximate -> state.dateOfBirth becomes '1990~'
+		await fireEvent.click(approxCheckbox);
+		expect(state.dateOfBirth).toBe('1990~');
+	});
+
+	it('hides Add All when only competing multi-spouse parent suggestions exist and dismisses the other spouse when one is added', async () => {
+		const createParentChild = vi
+			.fn<PeopleBffClient['createParentChild']>()
+			.mockResolvedValue({ id: 901, parentId: 30, childId: 20 });
+
+		const state = new PersonDetailState({
+			person: basePerson,
+			parents: baseParents,
+			children: baseChildren,
+			partnerships: basePartnerships,
+			canEditRelationships: true,
+			hasActiveFamily: true,
+			suggestions: [
+				{
+					id: 'parent-child:30:20',
+					kind: 'ADD_PARENT',
+					scope: 'INDIRECT',
+					sourcePerson: { id: 30, fullName: 'Wife One', dateOfBirth: null, sex: 'F', alias: null },
+					targetPerson: { id: 20, fullName: 'Anak Budi', dateOfBirth: null, sex: 'M', alias: null },
+					reasonKind: 'CHILD_MISSING_PARTNER_PARENT',
+					reasonContextNames: ['Budi Santoso'],
+					reasonPartnerStatus: 'SPOUSE'
+				},
+				{
+					id: 'parent-child:31:20',
+					kind: 'ADD_PARENT',
+					scope: 'INDIRECT',
+					sourcePerson: { id: 31, fullName: 'Wife Two', dateOfBirth: null, sex: 'F', alias: null },
+					targetPerson: { id: 20, fullName: 'Anak Budi', dateOfBirth: null, sex: 'M', alias: null },
+					reasonKind: 'CHILD_MISSING_PARTNER_PARENT',
+					reasonContextNames: ['Budi Santoso'],
+					reasonPartnerStatus: 'SPOUSE'
+				}
+			],
+			api: createMockApi({ createParentChild })
+		});
+
+		render(PersonDetailTestHost, { state });
+
+		// Add All must NOT be rendered because both suggestions compete for the same child (id: 20)
+		expect(screen.queryByRole('button', { name: /Add All/i })).not.toBeInTheDocument();
+		expect(screen.getByRole('button', { name: /Dismiss All/i })).toBeInTheDocument();
+
+		// Accepting Wife One should add her and immediately dismiss Wife Two's competing suggestion
+		const addButtons = screen.getAllByRole('button', { name: /^Add$/i });
+		expect(addButtons).toHaveLength(2);
+		await fireEvent.click(addButtons[0]);
+
+		await waitFor(() => {
+			expect(createParentChild).toHaveBeenCalledTimes(1);
+			expect(createParentChild).toHaveBeenCalledWith({ parentId: 30, childId: 20 });
+			expect(state.suggestions).toHaveLength(0);
+		});
 	});
 });

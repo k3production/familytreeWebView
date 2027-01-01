@@ -320,6 +320,8 @@ const en = {
 	'people.add.date.dmyPlaceholder': 'DD/MM/YYYY',
 	'people.add.date.openPicker': 'Open calendar date picker',
 	'people.add.date.yearPlaceholder': 'YYYY (e.g. 1965)',
+	'people.add.date.approximateLabel': 'Approximate year (e.g. About 1990)',
+	'common.aboutYearPrefix': 'About',
 	'people.add.date.hint':
 		'Use DD/MM/YYYY or switch to Year only (YYYY). Future dates are not allowed.',
 	'people.add.duplicate.title': 'Possible duplicate name found',
@@ -1119,6 +1121,8 @@ const id: Record<TranslationKey, string> = {
 	'people.add.date.dmyPlaceholder': 'HH/BB/TTTT',
 	'people.add.date.openPicker': 'Buka kalender pemilih tanggal',
 	'people.add.date.yearPlaceholder': 'TTTT (cth. 1965)',
+	'people.add.date.approximateLabel': 'Tahun perkiraan (cth. Sekitar 1990)',
+	'common.aboutYearPrefix': 'Sekitar',
 	'people.add.date.hint':
 		'Gunakan HH/BB/TTTT atau pilih mode Tahun saja (TTTT). Tanggal masa depan tidak diizinkan.',
 	'people.add.duplicate.title': 'Kemungkinan nama duplikat ditemukan',

@@ -108,6 +108,40 @@ export async function loadRelationshipSuggestions(
 		})
 	]);
 
+	// For partner children not already linked to `self`, fetch their existing parents so Rule 3
+	// never recommends adding a second spouse as a 3rd parent to a child who already has 2 parents.
+	const partnerChildIdsToInspect: number[] = [];
+	const seenPartnerChildren = new Set<number>();
+	for (const partnerChildren of partnerChildrenByPartnerId.values()) {
+		for (const rel of partnerChildren) {
+			if (partnerChildIdsToInspect.length >= MAX_HOP2_LOOKUP_IDS) break;
+			const childId = rel.childId;
+			if (
+				childId === selfId ||
+				seenChildren.has(childId) ||
+				childParentsByChildId.has(childId) ||
+				seenPartnerChildren.has(childId)
+			) {
+				continue;
+			}
+			seenPartnerChildren.add(childId);
+			partnerChildIdsToInspect.push(childId);
+		}
+	}
+
+	if (partnerChildIdsToInspect.length > 0) {
+		await Promise.all(
+			partnerChildIdsToInspect.map(async (childId) => {
+				try {
+					const res = await getPersonParents(token, childId);
+					childParentsByChildId.set(childId, res);
+				} catch {
+					// Leave absent on transient lookup failure
+				}
+			})
+		);
+	}
+
 	const summaryMap = new Map<number, ProjectedPersonSummary>(existingSummaries);
 	summaryMap.set(selfId, person);
 

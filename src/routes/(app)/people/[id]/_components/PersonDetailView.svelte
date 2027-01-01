@@ -506,6 +506,7 @@
 						label={i18n.t('people.add.field.dateOfBirth')}
 						bind:value={pageState.dateOfBirth}
 						disabled={fieldsDisabled}
+						readonly={!pageState.editMode}
 						error={fieldError('dateOfBirth')}
 					/>
 					<FlexibleDateInput
@@ -513,6 +514,7 @@
 						label={i18n.t('people.add.field.dateOfDeath')}
 						bind:value={pageState.dateOfDeath}
 						disabled={fieldsDisabled}
+						readonly={!pageState.editMode}
 						error={fieldError('dateOfDeath')}
 					/>
 				</div>
@@ -930,6 +932,7 @@
 										label={i18n.t('people.add.rel.startDateColumn')}
 										value={row.startDate}
 										disabled={fieldsDisabled}
+										readonly={!pageState.editMode}
 										compact
 										error={row.startDateErrorKey ? i18n.t(row.startDateErrorKey) : null}
 										onchange={(val: string) =>
@@ -941,6 +944,7 @@
 										label={i18n.t('people.add.rel.endDateColumn')}
 										value={row.endDate}
 										disabled={fieldsDisabled}
+										readonly={!pageState.editMode}
 										compact
 										error={row.endDateErrorKey ? i18n.t(row.endDateErrorKey) : null}
 										onchange={(val: string) =>

@@ -35,6 +35,7 @@ describe('extractYear', () => {
 		expect(extractYear('1978-03-15')).toBe('1978');
 		expect(extractYear('1978-03')).toBe('1978');
 		expect(extractYear('1978')).toBe('1978');
+		expect(extractYear('1990~')).toBe('1990~');
 		expect(extractYear('abt 1920')).toBe('1920');
 		expect(extractYear(null)).toBeNull();
 		expect(extractYear('')).toBeNull();

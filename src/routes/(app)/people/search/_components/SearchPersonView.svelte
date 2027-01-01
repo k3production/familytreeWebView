@@ -143,7 +143,7 @@
 
 			<ul class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
 				{#each pageState.results as person (person.id)}
-					{@const details = formatPersonDisambiguation(person)}
+					{@const details = formatPersonDisambiguation(person, i18n.t('common.aboutYearPrefix'))}
 					<li
 						class="flex items-center gap-2 border-b border-brand-border pr-3 last:border-b-0 odd:bg-brand-card even:bg-brand-surface sm:pr-4"
 					>

@@ -87,19 +87,21 @@
 
 			{#if pageState.suggestions.length > 1}
 				<div class="flex flex-wrap items-center gap-2">
-					<Button
-						variant="primary"
-						onclick={pageState.acceptAllSuggestions}
-						disabled={pageState.applyingAllSuggestions || pageState.saving}
-						title={i18n.t('people.detail.suggestions.applyAll')}
-					>
-						<i class="bi bi-check2-all text-lg leading-none" aria-hidden="true"></i>
-						<span>
-							{pageState.applyingAllSuggestions
-								? i18n.t('people.detail.suggestions.applyingAll')
-								: i18n.t('people.detail.suggestions.applyAll')}
-						</span>
-					</Button>
+					{#if pageState.unambiguousSuggestionCount > 1}
+						<Button
+							variant="primary"
+							onclick={pageState.acceptAllSuggestions}
+							disabled={pageState.applyingAllSuggestions || pageState.saving}
+							title={i18n.t('people.detail.suggestions.applyAll')}
+						>
+							<i class="bi bi-check2-all text-lg leading-none" aria-hidden="true"></i>
+							<span>
+								{pageState.applyingAllSuggestions
+									? i18n.t('people.detail.suggestions.applyingAll')
+									: i18n.t('people.detail.suggestions.applyAll')}
+							</span>
+						</Button>
+					{/if}
 					<Button
 						variant="secondary"
 						onclick={pageState.dismissAllSuggestions}

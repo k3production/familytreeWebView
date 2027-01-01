@@ -7,6 +7,7 @@
 	import type { ProjectedFamilyTree } from '#lib/types/tree.js';
 	import { cn } from '#lib/utils/cn.js';
 	import { adaptTreeToFamilyChart, compareFamilyChartChildren } from '../family-chart-adapter.js';
+	import { rebalanceMultiSpousePositions } from '../multi-spouse-layout.js';
 	import { pruneCollapsedHierarchy, type PrunableHierarchyNode } from '../tree-branches.js';
 	import type { ChartOrientation } from '../tree-state.svelte.js';
 	import {
@@ -117,10 +118,10 @@
 	}
 
 	const SVG_NS = 'http://www.w3.org/2000/svg';
-	const VERTICAL_CARD_X_SPACING = 230;
-	const VERTICAL_CARD_Y_SPACING = 135;
-	const HORIZONTAL_CARD_X_SPACING = 260;
-	const HORIZONTAL_CARD_Y_SPACING = 110;
+	const VERTICAL_CARD_X_SPACING = 270;
+	const VERTICAL_CARD_Y_SPACING = 150;
+	const HORIZONTAL_CARD_X_SPACING = 300;
+	const HORIZONTAL_CARD_Y_SPACING = 128;
 	const ZONE_HALF_HEIGHT = VERTICAL_CARD_Y_SPACING / 2;
 	const ZONE_HALF_WIDTH = HORIZONTAL_CARD_X_SPACING / 2;
 
@@ -522,6 +523,10 @@
 				appliedCollapsedKey = collapsedKey;
 				applyOrientationToChart(chart, orientation);
 
+				chart.setBeforeUpdate(() => {
+					rebalanceMultiSpousePositions(chart.store.getTree());
+				});
+
 				chart.setAfterUpdate(() => {
 					if (!containerEl) return;
 					renderZoneBands(containerEl);
@@ -548,7 +553,7 @@
 				const cardHtml = chart.setCardHtml();
 				cardHtmlInstance = cardHtml;
 				cardHtml
-					.setCardDim({ w: 200, h: 80 })
+					.setCardDim({ w: 240, h: 96 })
 					.setCardInnerHtmlCreator(() => '<div class="card-inner"></div>')
 					.setOnCardClick((_e: MouseEvent, d: CardTreeDatum) => {
 						if (d?.data?.to_add || !d?.data?.id) return;
@@ -1073,8 +1078,8 @@
 	}
 
 	.tree-chart-canvas :global(.tree-card) {
-		width: 200px;
-		min-height: 78px;
+		width: 240px;
+		min-height: 92px;
 		background: var(--color-brand-card);
 		color: var(--color-brand-ink);
 		border: 2.5px solid var(--tree-card-gen-color, var(--color-gen-0));
@@ -1137,20 +1142,20 @@
 	.tree-chart-canvas :global(.tree-card-body) {
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: 8px;
 		padding: 8px 10px;
 	}
 
 	.tree-chart-canvas :global(.tree-card-avatar) {
-		width: 40px;
-		height: 40px;
+		width: 32px;
+		height: 32px;
 		flex-shrink: 0;
 		background: #e2e8f0;
 		color: var(--color-brand-muted);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		font-size: 22px;
+		font-size: 18px;
 		border-radius: 50%;
 	}
 
@@ -1159,11 +1164,8 @@
 		font-weight: 700;
 		line-height: 1.25;
 		color: var(--color-brand-ink);
-		overflow: hidden;
-		display: -webkit-box;
-		line-clamp: 2;
-		-webkit-line-clamp: 2;
-		-webkit-box-orient: vertical;
+		overflow-wrap: break-word;
+		word-break: break-word;
 		flex: 1;
 	}
 

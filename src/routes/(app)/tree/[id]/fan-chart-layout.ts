@@ -3,6 +3,7 @@ import type { ProjectedFamilyTree, ProjectedTreeNode } from '#lib/types/tree.js'
 export const FAN_CENTER_RADIUS = 76;
 export const FAN_MIN_RING_THICKNESS = 110;
 export const FAN_RING_GAP = 3;
+const FAN_MIN_WEDGE_ARC_PX = 26;
 
 export interface FanCenterNode {
 	person: ProjectedTreeNode;
@@ -251,7 +252,7 @@ export function computeFanChartLayout(tree: ProjectedFamilyTree): FanChartLayout
 		return items;
 	}
 
-	// Center circle: wrap root + spouse names cleanly with enough radius so nothing clips
+	// Center circle: wrap root + spouse names cleanly using true circular chord clearance
 	const centerSpouses = spousesByPerson.get(rootPerson.id) ?? [];
 	const rootLabel = rootPerson.isDeceased ? `${rootPerson.fullName} †` : rootPerson.fullName;
 	const centerNameLines = wrapFullName(rootLabel, 3, 16);
@@ -259,16 +260,17 @@ export function computeFanChartLayout(tree: ProjectedFamilyTree): FanChartLayout
 		centerSpouses.length > 0
 			? wrapFullName(`& ${centerSpouses.map((s) => s.fullName).join(', ')}`, 2, 18)
 			: [];
-	const longestCenterLine = Math.max(
-		...centerNameLines.map((l) => l.length),
-		...centerSpouseLines.map((l) => l.length),
-		10
-	);
-	const totalCenterLines = centerNameLines.length + centerSpouseLines.length;
+	const maxCenterNameChars = Math.max(...centerNameLines.map((l) => l.length), 0);
+	const maxCenterSpouseChars = Math.max(...centerSpouseLines.map((l) => l.length), 0);
+	const maxHalfWidth = Math.max(maxCenterNameChars * 5.2, maxCenterSpouseChars * 4.5, 42);
+	const maxHalfHeight =
+		(centerNameLines.length * 17 +
+			centerSpouseLines.length * 15 +
+			(centerSpouseLines.length > 0 ? 4 : 0)) /
+		2;
 	const centerRadius = Math.max(
 		FAN_CENTER_RADIUS,
-		Math.ceil(longestCenterLine * 4.7 + 24),
-		Math.ceil(totalCenterLines * 11 + 26)
+		Math.ceil(Math.hypot(maxHalfWidth, maxHalfHeight) + 20)
 	);
 
 	// First pass: assign angular spans per ring
@@ -277,15 +279,63 @@ export function computeFanChartLayout(tree: ProjectedFamilyTree): FanChartLayout
 	const keyCount = new Map<string, number>();
 	let maxRing = 0;
 
+	function distributeSpansWithFloor(
+		weights: number[],
+		totalSpan: number,
+		desiredMinSpan: number
+	): number[] {
+		const count = weights.length;
+		if (count === 0) return [];
+		const effectiveMin = Math.min(desiredMinSpan, totalSpan / count);
+		const spans = new Array<number>(count).fill(0);
+		const pinned = new Array<boolean>(count).fill(false);
+
+		let remainingSpan = totalSpan;
+		let remainingWeight = weights.reduce((sum, w) => sum + w, 0);
+
+		for (let iter = 0; iter < count; iter++) {
+			let newlyPinned = false;
+			for (let i = 0; i < count; i++) {
+				if (pinned[i]) continue;
+				const share = remainingWeight > 0 ? (weights[i] / remainingWeight) * remainingSpan : 0;
+				if (share < effectiveMin) {
+					pinned[i] = true;
+					spans[i] = effectiveMin;
+					remainingSpan -= effectiveMin;
+					remainingWeight -= weights[i];
+					newlyPinned = true;
+				}
+			}
+			if (!newlyPinned) break;
+		}
+
+		for (let i = 0; i < count; i++) {
+			if (!pinned[i]) {
+				spans[i] = remainingWeight > 0 ? (weights[i] / remainingWeight) * remainingSpan : 0;
+			}
+		}
+
+		return spans;
+	}
+
 	function collectPending(items: HierarchyItem[], rangeStart: number, rangeEnd: number): void {
-		const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
-		if (totalWeight <= 0) return;
+		if (items.length === 0) return;
+
+		const ring = items[0].ring;
+		const approxInnerRadius =
+			centerRadius + (ring - 1) * (FAN_MIN_RING_THICKNESS + FAN_RING_GAP) + FAN_RING_GAP;
+		const desiredMinSpan = FAN_MIN_WEDGE_ARC_PX / Math.max(approxInnerRadius + 14, 1);
+		const spans = distributeSpansWithFloor(
+			items.map((item) => item.weight),
+			rangeEnd - rangeStart,
+			desiredMinSpan
+		);
 
 		let cursor = rangeStart;
-		const span = rangeEnd - rangeStart;
 
-		for (const item of items) {
-			const wedgeSpan = (item.weight / totalWeight) * span;
+		for (let idx = 0; idx < items.length; idx++) {
+			const item = items[idx];
+			const wedgeSpan = spans[idx];
 			const startAngle = cursor;
 			const endAngle = cursor + wedgeSpan;
 			const midAngle = (startAngle + endAngle) / 2;
@@ -319,29 +369,28 @@ export function computeFanChartLayout(tree: ProjectedFamilyTree): FanChartLayout
 
 	collectPending(rootChildren, 0, Math.PI * 2);
 
-	// Second pass: compute per-ring dynamic thickness so every full name fits without truncation
+	// Second pass: compute per-ring dynamic thickness using bold char width & inner-edge arc width
 	const wedges: FanWedge[] = [];
 	let currentOuterRadius = centerRadius;
 
 	for (let ring = 1; ring <= maxRing; ring++) {
 		const ringItems = pendingByRing.get(ring) ?? [];
 		const innerRadius = currentOuterRadius + FAN_RING_GAP;
-		const approxMidRadius = innerRadius + FAN_MIN_RING_THICKNESS / 2;
 
 		const measured = ringItems.map((item) => {
 			const wedgeSpan = item.endAngle - item.startAngle;
-			const approxArcWidth = approxMidRadius * wedgeSpan;
+			const innerArcWidth = (innerRadius + 14) * wedgeSpan;
 			const fullText = item.person.isDeceased ? `${item.person.fullName} †` : item.person.fullName;
-			const allowTwoLines = approxArcWidth >= 28 && fullText.length > 14 && fullText.includes(' ');
+			const allowTwoLines = innerArcWidth >= 28 && fullText.length > 14 && fullText.includes(' ');
 			const labelLines = wrapFullName(fullText, allowTwoLines ? 2 : 1, 16);
 			const longestLine = Math.max(...labelLines.map((l) => l.length), 1);
 
 			const labelFontSize =
 				labelLines.length >= 2
-					? Math.min(13, Math.max(7.5, Math.floor((approxArcWidth - 4) / 2.4)))
-					: Math.min(13, Math.max(6.5, Math.floor((approxArcWidth - 3) / 1.25)));
+					? Math.min(13, Math.max(7, Math.floor((innerArcWidth - 4) / 2.5)))
+					: Math.min(13, Math.max(6, Math.floor((innerArcWidth - 3) / 1.3)));
 
-			const requiredRadial = Math.ceil(longestLine * (labelFontSize * 0.64) + 28);
+			const requiredRadial = Math.ceil(longestLine * (labelFontSize * 0.86) + 34);
 			return { item, labelLines, labelFontSize, requiredRadial };
 		});
 

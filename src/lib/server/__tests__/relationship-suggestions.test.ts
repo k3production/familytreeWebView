@@ -136,7 +136,10 @@ describe('computeRelationshipSuggestions', () => {
 			parents: [],
 			children: [],
 			partnerships: [{ id: 60, personAId: diaz.id, personBId: wife.id, status: 'SPOUSE' }],
-			childParentsByChildId: new Map(),
+			childParentsByChildId: new Map([
+				[child1.id, [{ id: 20, parentId: diaz.id, childId: child1.id }]],
+				[child2.id, [{ id: 21, parentId: diaz.id, childId: child2.id }]]
+			]),
 			parentPartnershipsByParentId: new Map(),
 			partnerChildrenByPartnerId: new Map([
 				[
@@ -268,5 +271,127 @@ describe('computeRelationshipSuggestions', () => {
 		expect(suggestions).toHaveLength(2);
 		expect(suggestions[0].scope).toBe('DIRECT');
 		expect(suggestions[1].scope).toBe('INDIRECT');
+	});
+
+	it('does not suggest a second spouse as a 3rd parent for children who already have 2 parents (Rules 2, 3, and 5)', () => {
+		const wife2 = makePerson(8, 'Wife Two', 'F');
+		const extendedMap = new Map(summaryMap);
+		extendedMap.set(wife2.id, wife2);
+
+		// Child1 belongs to Diaz + Wife1; Child2 belongs to Diaz + Wife2
+		const childParentsByChildId = new Map<number, ParentChildResponse[]>([
+			[
+				child1.id,
+				[
+					{ id: 20, parentId: diaz.id, childId: child1.id },
+					{ id: 21, parentId: wife.id, childId: child1.id }
+				]
+			],
+			[
+				child2.id,
+				[
+					{ id: 22, parentId: diaz.id, childId: child2.id },
+					{ id: 23, parentId: wife2.id, childId: child2.id }
+				]
+			]
+		]);
+
+		// 1) Viewing Husband (Rule 5): neither wife should be suggested for the other wife's child
+		const husbandSuggestions = computeRelationshipSuggestions({
+			person: diaz,
+			parents: [],
+			children: [
+				{ id: 20, parentId: diaz.id, childId: child1.id },
+				{ id: 22, parentId: diaz.id, childId: child2.id }
+			],
+			partnerships: [
+				{ id: 60, personAId: diaz.id, personBId: wife.id, status: 'SPOUSE' },
+				{ id: 61, personAId: diaz.id, personBId: wife2.id, status: 'SPOUSE' }
+			],
+			childParentsByChildId,
+			parentPartnershipsByParentId: new Map(),
+			partnerChildrenByPartnerId: new Map([
+				[wife.id, [{ id: 21, parentId: wife.id, childId: child1.id }]],
+				[wife2.id, [{ id: 23, parentId: wife2.id, childId: child2.id }]]
+			]),
+			summaryMap: extendedMap
+		});
+		expect(husbandSuggestions).toEqual([]);
+
+		// 2) Viewing Wife2 (Rule 3): Child1 (already Diaz + Wife1) must NOT be suggested as Wife2's child
+		const wife2Suggestions = computeRelationshipSuggestions({
+			person: wife2,
+			parents: [],
+			children: [{ id: 23, parentId: wife2.id, childId: child2.id }],
+			partnerships: [{ id: 61, personAId: diaz.id, personBId: wife2.id, status: 'SPOUSE' }],
+			childParentsByChildId,
+			parentPartnershipsByParentId: new Map(),
+			partnerChildrenByPartnerId: new Map([
+				[
+					diaz.id,
+					[
+						{ id: 20, parentId: diaz.id, childId: child1.id },
+						{ id: 22, parentId: diaz.id, childId: child2.id }
+					]
+				]
+			]),
+			summaryMap: extendedMap
+		});
+		expect(wife2Suggestions).toEqual([]);
+
+		// 3) Viewing Child1 (Rule 2): Wife2 must NOT be suggested as a 3rd parent of Child1
+		const child1Suggestions = computeRelationshipSuggestions({
+			person: child1,
+			parents: [
+				{ id: 20, parentId: diaz.id, childId: child1.id },
+				{ id: 21, parentId: wife.id, childId: child1.id }
+			],
+			children: [],
+			partnerships: [],
+			childParentsByChildId: new Map(),
+			parentPartnershipsByParentId: new Map<number, PartnershipResponse[]>([
+				[
+					diaz.id,
+					[
+						{ id: 60, personAId: diaz.id, personBId: wife.id, status: 'SPOUSE' },
+						{ id: 61, personAId: diaz.id, personBId: wife2.id, status: 'SPOUSE' }
+					]
+				],
+				[wife.id, [{ id: 60, personAId: diaz.id, personBId: wife.id, status: 'SPOUSE' }]]
+			]),
+			partnerChildrenByPartnerId: new Map(),
+			summaryMap: extendedMap
+		});
+		expect(child1Suggestions).toEqual([]);
+	});
+
+	it('fails closed in Rules 3 and 5 when a child parent lookup is missing', () => {
+		// Rule 5 (viewing Husband): child1 is NOT in childParentsByChildId -> must not guess
+		const husbandSuggestions = computeRelationshipSuggestions({
+			person: diaz,
+			parents: [],
+			children: [{ id: 20, parentId: diaz.id, childId: child1.id }],
+			partnerships: [{ id: 60, personAId: diaz.id, personBId: wife.id, status: 'SPOUSE' }],
+			childParentsByChildId: new Map(),
+			parentPartnershipsByParentId: new Map(),
+			partnerChildrenByPartnerId: new Map([[wife.id, []]]),
+			summaryMap
+		});
+		expect(husbandSuggestions).toEqual([]);
+
+		// Rule 3 (viewing Wife): child1 is NOT in childParentsByChildId -> must not guess
+		const wifeSuggestions = computeRelationshipSuggestions({
+			person: wife,
+			parents: [],
+			children: [],
+			partnerships: [{ id: 60, personAId: diaz.id, personBId: wife.id, status: 'SPOUSE' }],
+			childParentsByChildId: new Map(),
+			parentPartnershipsByParentId: new Map(),
+			partnerChildrenByPartnerId: new Map([
+				[diaz.id, [{ id: 20, parentId: diaz.id, childId: child1.id }]]
+			]),
+			summaryMap
+		});
+		expect(wifeSuggestions).toEqual([]);
 	});
 });

@@ -11,7 +11,7 @@ import type {
 	RelationshipSuggestionScope
 } from '#lib/types/people.js';
 
-export const MAX_HOP2_LOOKUP_IDS = 25;
+export const MAX_HOP2_LOOKUP_IDS = 100;
 
 export interface RelationshipSuggestionComputeInput {
 	person: ProjectedPersonSummary;
@@ -84,17 +84,28 @@ export function computeRelationshipSuggestions(
 
 	const knownParentChild = new Set<string>();
 	const knownPartnerships = new Set<string>();
+	const knownParentsByChildId = new Map<number, Set<number>>();
+
+	const recordKnownParentChild = (parentId: number, childId: number): void => {
+		knownParentChild.add(parentChildSuggestionKey(parentId, childId));
+		let set = knownParentsByChildId.get(childId);
+		if (!set) {
+			set = new Set<number>();
+			knownParentsByChildId.set(childId, set);
+		}
+		set.add(parentId);
+	};
 
 	const directParentIds = new Set<number>();
 	for (const rel of parents) {
 		directParentIds.add(rel.parentId);
-		knownParentChild.add(parentChildSuggestionKey(rel.parentId, selfId));
+		recordKnownParentChild(rel.parentId, selfId);
 	}
 
 	const directChildIds = new Set<number>();
 	for (const rel of children) {
 		directChildIds.add(rel.childId);
-		knownParentChild.add(parentChildSuggestionKey(selfId, rel.childId));
+		recordKnownParentChild(selfId, rel.childId);
 	}
 
 	const directPartnerIds = new Set<number>();
@@ -109,7 +120,7 @@ export function computeRelationshipSuggestions(
 
 	for (const [childId, childParents] of childParentsByChildId) {
 		for (const rel of childParents) {
-			knownParentChild.add(parentChildSuggestionKey(rel.parentId, childId));
+			recordKnownParentChild(rel.parentId, childId);
 		}
 	}
 	for (const [parentId, parentPartnerships] of parentPartnershipsByParentId) {
@@ -122,7 +133,7 @@ export function computeRelationshipSuggestions(
 	}
 	for (const [partnerId, partnerChildren] of partnerChildrenByPartnerId) {
 		for (const rel of partnerChildren) {
-			knownParentChild.add(parentChildSuggestionKey(partnerId, rel.childId));
+			recordKnownParentChild(partnerId, rel.childId);
 		}
 	}
 
@@ -161,6 +172,7 @@ export function computeRelationshipSuggestions(
 
 	const canSuggestParentChild = (parentId: number, childId: number): boolean => {
 		if (parentId === childId) return false;
+		if ((knownParentsByChildId.get(childId)?.size ?? 0) >= 2) return false;
 		if (knownParentChild.has(parentChildSuggestionKey(parentId, childId))) return false;
 		if (knownParentChild.has(parentChildSuggestionKey(childId, parentId))) return false;
 		if (knownPartnerships.has(partnershipSuggestionKey(parentId, childId))) return false;
@@ -232,6 +244,7 @@ export function computeRelationshipSuggestions(
 		for (const childRel of partnerChildren) {
 			const childId = childRel.childId;
 			if (childId === selfId) continue;
+			if (!childParentsByChildId.has(childId)) continue;
 			if (!canSuggestParentChild(selfId, childId)) continue;
 
 			upsertSuggestion({
@@ -278,7 +291,7 @@ export function computeRelationshipSuggestions(
 	for (const partnerId of directPartnerIds) {
 		const partnerStatus = directPartnerStatusById.get(partnerId);
 		for (const childId of directChildIds) {
-			if (!childParentsByChildId.has(childId) && !partnerChildrenByPartnerId.has(partnerId)) {
+			if (!childParentsByChildId.has(childId)) {
 				continue;
 			}
 			if (!canSuggestParentChild(partnerId, childId)) continue;

@@ -4,6 +4,7 @@
 	import { linkButtonClasses } from '#lib/components/ui/styles.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { ProjectedTreeNode } from '#lib/types/tree.js';
+	import { formatFlexibleDateDisplay } from '../../../people/add/validation.js';
 	import {
 		formatGenerationLabel,
 		generationColorVar,
@@ -114,14 +115,18 @@
 		{#if person.birthYear}
 			<div class="flex justify-between gap-2">
 				<dt class="font-semibold text-brand-muted">{i18n.t('tree.panel.birthYear')}</dt>
-				<dd class="font-medium text-brand-ink">{person.birthYear}</dd>
+				<dd class="font-medium text-brand-ink">
+					{formatFlexibleDateDisplay(person.birthYear, i18n.t('common.aboutYearPrefix'))}
+				</dd>
 			</div>
 		{/if}
 
 		{#if person.deathYear}
 			<div class="flex justify-between gap-2">
 				<dt class="font-semibold text-brand-muted">{i18n.t('tree.panel.deathYear')}</dt>
-				<dd class="font-medium text-brand-ink">{person.deathYear}</dd>
+				<dd class="font-medium text-brand-ink">
+					{formatFlexibleDateDisplay(person.deathYear, i18n.t('common.aboutYearPrefix'))}
+				</dd>
 			</div>
 		{/if}
 	</dl>

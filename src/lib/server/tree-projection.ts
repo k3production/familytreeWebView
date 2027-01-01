@@ -90,7 +90,10 @@ export function parseTreeDepthParam(raw: string | null, defaultValue: number): n
 
 export function extractYear(dateValue: string | null | undefined): string | null {
 	if (!dateValue) return null;
-	const match = YEAR_PATTERN.exec(dateValue);
+	const trimmed = dateValue.trim();
+	const approxMatch = /^(\d{4})~$/.exec(trimmed);
+	if (approxMatch) return `${approxMatch[1]}~`;
+	const match = YEAR_PATTERN.exec(trimmed);
 	return match ? match[1] : null;
 }
 
