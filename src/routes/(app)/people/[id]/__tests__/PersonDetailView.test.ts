@@ -987,7 +987,8 @@ describe('PersonDetailView component flows', () => {
 		expect(screen.getAllByText('Paternal Half Sibling')).toHaveLength(2);
 		expect(screen.getByText('Maternal Half Sibling')).toBeInTheDocument();
 
-		// Partner group headers rendered
+		// Partner group headers rendered with explicit Parents: prefix and distinct group containers
+		expect(screen.getAllByText('Parents:')).toHaveLength(4);
 		expect(screen.getByRole('button', { name: 'Ibu Kedua' })).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Ayah Kedua' })).toBeInTheDocument();
 		expect(screen.getByText('Other parent unknown')).toBeInTheDocument();

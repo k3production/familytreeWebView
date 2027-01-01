@@ -273,12 +273,16 @@
 		<button
 			type="button"
 			onclick={() => pageState.openRelatedPerson(person)}
-			class="inline-flex min-h-12 cursor-pointer items-center font-bold text-brand-primary underline underline-offset-4 hover:text-brand-primary-hover focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
+			class="inline-flex min-h-12 cursor-pointer items-center rounded-lg border-2 border-brand-primary/35 bg-brand-card px-3 py-1.5 text-base font-semibold text-brand-primary underline underline-offset-4 transition-colors hover:border-brand-primary hover:bg-brand-surface focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
 		>
 			{person.fullName}
 		</button>
 	{:else}
-		<span class="font-bold text-brand-ink">{person.fullName}</span>
+		<span
+			class="inline-flex min-h-12 items-center rounded-lg border-2 border-brand-border bg-brand-card px-3 py-1.5 text-base font-semibold text-brand-ink"
+		>
+			{person.fullName}
+		</span>
 	{/if}
 {/snippet}
 
@@ -941,40 +945,82 @@
 				{:else if pageState.hasHalfSiblings}
 					<div class="flex flex-col gap-4">
 						{#each pageState.siblingGroups as group (group.key)}
-							<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
+							{@const isMutedGroup =
+								group.kind === 'HALF' && !group.otherParent && group.sharedParents.length === 0}
+							<div
+								role="group"
+								class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border bg-brand-card shadow-xs"
+							>
 								<div
-									class="flex flex-wrap items-center gap-1.5 border-b-2 border-brand-border bg-brand-surface px-4 py-2.5 text-base text-brand-ink"
+									class={cn(
+										'flex flex-wrap items-center justify-between gap-2 border-b-2 border-l-4 px-4 py-2.5 text-base text-brand-ink',
+										isMutedGroup
+											? 'border-b-brand-border border-l-brand-muted bg-brand-border/35'
+											: 'border-b-brand-primary/30 border-l-brand-primary bg-tree-zone-current'
+									)}
 								>
-									{#if group.kind === 'FULL'}
-										{#if group.sharedParents.length > 0}
-											{#each group.sharedParents as parent, pIdx (parent.id)}
-												{#if pIdx > 0}
-													<span class="text-brand-muted">&amp;</span>
+									<div class="flex min-w-0 flex-wrap items-center gap-2">
+										<span
+											class={cn(
+												'inline-flex items-center gap-1.5 text-base font-bold',
+												isMutedGroup ? 'text-brand-muted' : 'text-brand-primary'
+											)}
+										>
+											<i class="bi bi-people-fill text-lg leading-none" aria-hidden="true"></i>
+											<span>{i18n.t('people.add.rel.parentsTitle')}:</span>
+										</span>
+										<span class="flex flex-wrap items-center gap-1.5">
+											{#if group.kind === 'FULL'}
+												{#if group.sharedParents.length > 0}
+													{#each group.sharedParents as parent, pIdx (parent.id)}
+														{#if pIdx > 0}
+															<span class="font-semibold text-brand-muted">&amp;</span>
+														{/if}
+														{@render inlinePersonLink(parent)}
+													{/each}
+												{:else}
+													<span class="font-bold">
+														{i18n.t('people.detail.siblings.fullSiblingBadge')}
+													</span>
 												{/if}
-												{@render inlinePersonLink(parent)}
-											{/each}
-										{:else}
-											<span class="font-bold">
-												{i18n.t('people.detail.siblings.fullSiblingBadge')}
-											</span>
-										{/if}
-									{:else}
-										{#if group.sharedParents.length > 0}
-											{@render inlinePersonLink(group.sharedParents[0])}
-											<span class="text-brand-muted">&amp;</span>
-										{/if}
-										{#if group.otherParent}
-											{@render inlinePersonLink(group.otherParent)}
-										{:else}
-											<span class="font-semibold text-brand-muted">
-												{i18n.t('people.detail.siblings.groupOtherParentUnknown')}
-											</span>
-										{/if}
-									{/if}
+											{:else}
+												{#if group.sharedParents.length > 0}
+													{@render inlinePersonLink(group.sharedParents[0])}
+													<span class="font-semibold text-brand-muted">&amp;</span>
+												{/if}
+												{#if group.otherParent}
+													{@render inlinePersonLink(group.otherParent)}
+												{:else}
+													<span class="font-semibold text-brand-muted">
+														{i18n.t('people.detail.siblings.groupOtherParentUnknown')}
+													</span>
+												{/if}
+											{/if}
+										</span>
+									</div>
+									<span
+										class={cn(
+											'shrink-0 rounded-full bg-brand-card px-3 py-0.5 text-base font-bold',
+											isMutedGroup
+												? 'border border-brand-border text-brand-muted'
+												: 'border-2 border-brand-primary/35 text-brand-primary'
+										)}
+									>
+										{group.siblings.length}
+									</span>
 								</div>
-								{#each group.siblings as sibling (sibling.person.id)}
-									{@render siblingRowItem(sibling)}
-								{/each}
+								<div class="bg-brand-card pl-3 sm:pl-4">
+									<div
+										class={cn(
+											'border-l-4',
+											isMutedGroup ? 'border-brand-border' : 'border-brand-primary/25'
+										)}
+									>
+										{#each group.siblings as sibling (sibling.person.id)}
+											{@render siblingRowItem(sibling)}
+										{/each}
+									</div>
+								</div>
 							</div>
 						{/each}
 					</div>
@@ -1118,37 +1164,90 @@
 				{:else if pageState.shouldGroupChildrenBySpouse}
 					<div class="flex flex-col gap-4">
 						{#each pageState.childGroups as group (group.key)}
-							<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
+							{@const isMutedGroup = group.kind !== 'PARTNER'}
+							<div
+								role="group"
+								class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border bg-brand-card shadow-xs"
+							>
 								<div
-									class="flex flex-wrap items-center gap-2 border-b-2 border-brand-border bg-brand-surface px-4 py-2.5 text-base text-brand-ink"
+									class={cn(
+										'flex flex-wrap items-center justify-between gap-2 border-b-2 border-l-4 px-4 py-2.5 text-base text-brand-ink',
+										isMutedGroup
+											? 'border-b-brand-border border-l-brand-muted bg-brand-border/35'
+											: 'border-b-brand-primary/30 border-l-brand-primary bg-tree-zone-current'
+									)}
 								>
-									{#if group.kind === 'PARTNER' && group.partner}
-										<span class="font-semibold text-brand-muted">
-											{i18n.t('people.detail.children.groupWithPartner')}
-										</span>
-										{@render inlinePersonLink(group.partner)}
-										{#if group.partnershipStatus}
+									<div class="flex min-w-0 flex-wrap items-center gap-2">
+										{#if group.kind === 'PARTNER' && group.partner}
 											<span
-												class="rounded-md border border-brand-border bg-brand-card px-2 py-0.5 text-sm font-medium text-brand-muted"
+												class="inline-flex items-center gap-1.5 text-base font-bold text-brand-primary"
 											>
-												{group.partnershipStatus === 'EX_SPOUSE'
-													? i18n.t('people.add.rel.status.EX_SPOUSE')
-													: i18n.t('people.add.rel.status.SPOUSE')}
+												<i
+													class={cn(
+														'bi text-lg leading-none',
+														group.partnershipStatus === 'EX_SPOUSE'
+															? 'bi-heartbreak-fill text-brand-error-border'
+															: 'bi-heart-fill'
+													)}
+													aria-hidden="true"
+												></i>
+												<span>{i18n.t('people.detail.children.groupWithPartner')}</span>
+											</span>
+											{@render inlinePersonLink(group.partner)}
+											{#if group.partnershipStatus}
+												<span
+													class="rounded-md border border-brand-border bg-brand-card px-2.5 py-0.5 text-base font-medium text-brand-muted"
+												>
+													{group.partnershipStatus === 'EX_SPOUSE'
+														? i18n.t('people.add.rel.status.EX_SPOUSE')
+														: i18n.t('people.add.rel.status.SPOUSE')}
+												</span>
+											{/if}
+										{:else if group.kind === 'UNSAVED'}
+											<span
+												class="inline-flex items-center gap-1.5 text-base font-semibold text-brand-ink"
+											>
+												<i
+													class="bi bi-plus-circle text-lg leading-none text-brand-muted"
+													aria-hidden="true"
+												></i>
+												<span>{i18n.t('people.detail.children.groupNewUnsaved')}</span>
+											</span>
+										{:else}
+											<span
+												class="inline-flex items-center gap-1.5 text-base font-semibold text-brand-ink"
+											>
+												<i
+													class="bi bi-question-circle text-lg leading-none text-brand-muted"
+													aria-hidden="true"
+												></i>
+												<span>{i18n.t('people.detail.children.groupOtherParentUnknown')}</span>
 											</span>
 										{/if}
-									{:else if group.kind === 'UNSAVED'}
-										<span class="font-semibold text-brand-muted">
-											{i18n.t('people.detail.children.groupNewUnsaved')}
-										</span>
-									{:else}
-										<span class="font-semibold text-brand-muted">
-											{i18n.t('people.detail.children.groupOtherParentUnknown')}
-										</span>
-									{/if}
+									</div>
+									<span
+										class={cn(
+											'shrink-0 rounded-full bg-brand-card px-3 py-0.5 text-base font-bold',
+											isMutedGroup
+												? 'border border-brand-border text-brand-muted'
+												: 'border-2 border-brand-primary/35 text-brand-primary'
+										)}
+									>
+										{group.rows.length}
+									</span>
 								</div>
-								{#each group.rows as row (row.rowId)}
-									{@render childRowItem(row, `detail-child-${row.rowId}`)}
-								{/each}
+								<div class="bg-brand-card pl-3 sm:pl-4">
+									<div
+										class={cn(
+											'border-l-4',
+											isMutedGroup ? 'border-brand-border' : 'border-brand-primary/25'
+										)}
+									>
+										{#each group.rows as row (row.rowId)}
+											{@render childRowItem(row, `detail-child-${row.rowId}`)}
+										{/each}
+									</div>
+								</div>
 							</div>
 						{/each}
 					</div>
