@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectedFamilyTree, ProjectedTreeNode } from '#lib/types/tree.js';
 import { TreePageState } from '../tree-state.svelte.js';
@@ -127,5 +127,55 @@ describe('TreeView header navigation and TreePageState fromProfile flow', () => 
 		// Centering on a different person clears fromProfile
 		state.centerOnPerson('tok_adi');
 		expect(onNavigateTree).toHaveBeenLastCalledWith('tok_adi', 5, 5, null, false);
+	});
+
+	it('opens Print Options modal from header Print PDF button and runs Classic or Chart PDF export', async () => {
+		const onPrintClassic = vi.fn().mockResolvedValue(undefined);
+		const onExportChartPdf = vi.fn().mockResolvedValue(undefined);
+		const state = new TreePageState({
+			getTree: () => sampleTree,
+			getFocusPersonId: () => null,
+			getFromProfile: () => false,
+			onNavigateTree: vi.fn(),
+			onOpenProfile: vi.fn()
+		});
+		state.setViewMode('fan');
+
+		render(TreeViewTestHost, { state, onPrintClassic, onExportChartPdf });
+
+		await fireEvent.click(screen.getByRole('button', { name: /Print PDF/i }));
+		expect(screen.getByRole('dialog', { name: /Print Options/i })).toBeInTheDocument();
+
+		const classicOption = screen.getByRole('button', { name: /Classic Data Printout/i });
+		const chartOption = screen.getByRole('button', { name: /Current Chart as PDF/i });
+		expect(classicOption).toBeEnabled();
+		expect(chartOption).toBeEnabled();
+
+		await fireEvent.click(chartOption);
+		await waitFor(() => expect(onExportChartPdf).toHaveBeenCalledTimes(1));
+
+		await fireEvent.click(screen.getByRole('button', { name: /Print PDF/i }));
+		await fireEvent.click(screen.getByRole('button', { name: /Classic Data Printout/i }));
+		await waitFor(() => expect(onPrintClassic).toHaveBeenCalledTimes(1));
+	});
+
+	it('disables Chart as PDF option in List View and shows a helpful hint', async () => {
+		const state = new TreePageState({
+			getTree: () => sampleTree,
+			getFocusPersonId: () => null,
+			getFromProfile: () => false,
+			onNavigateTree: vi.fn(),
+			onOpenProfile: vi.fn()
+		});
+		state.setViewMode('list');
+
+		render(TreeViewTestHost, { state, onPrintClassic: vi.fn() });
+
+		await fireEvent.click(screen.getByRole('button', { name: /Print PDF/i }));
+		const chartOption = screen.getByRole('button', { name: /Current Chart as PDF/i });
+		expect(chartOption).toBeDisabled();
+		expect(
+			screen.getByText(/Switch to Chart View or Fan View to export the chart as PDF/i)
+		).toBeInTheDocument();
 	});
 });

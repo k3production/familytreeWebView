@@ -997,7 +997,7 @@ describe('PersonDetailView component flows', () => {
 		// Indonesian locale: "Saudara" heading and Indonesian badges
 		render(PersonDetailTestHost, { state, locale: 'id' });
 		expect(screen.getByRole('heading', { name: 'Saudara' })).toBeInTheDocument();
-		expect(screen.getByText('Saudara Kandung')).toBeInTheDocument();
+		expect(screen.getByText('Saudara kandung')).toBeInTheDocument();
 		expect(screen.getAllByText('Saudara seayah')).toHaveLength(2);
 		expect(screen.getByText('Saudara seibu')).toBeInTheDocument();
 		expect(screen.getByText('Orang tua lainnya tidak diketahui')).toBeInTheDocument();

@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import type { TranslationKey } from '#lib/i18n/messages.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
+	import { downloadPersonPrintout } from '#lib/utils/printout.js';
 	import type { PageProps } from './$types';
 	import PersonDetailView from './_components/PersonDetailView.svelte';
 	import { PersonDetailState } from './person-detail-state.svelte.js';
@@ -70,30 +71,12 @@
 
 	async function handlePrint(): Promise<void> {
 		if (!page.params.id) return;
-		const printoutPath = resolve('/(app)/people/[id]/printout', { id: page.params.id });
-		const response = await fetch(`${printoutPath}?download=true`, {
-			method: 'GET',
-			headers: { Accept: 'application/pdf' }
+		await downloadPersonPrintout({
+			printoutPath: resolve('/(app)/people/[id]/printout', { id: page.params.id }),
+			onUnauthorized: () => {
+				void goto(resolve('/login'));
+			}
 		});
-		if (response.status === 401) {
-			void goto(resolve('/login'));
-			return;
-		}
-		if (!response.ok) {
-			throw new Error(`Printout request failed with status ${response.status}`);
-		}
-		const blob = await response.blob();
-		const blobUrl = URL.createObjectURL(blob);
-		try {
-			const link = document.createElement('a');
-			link.href = blobUrl;
-			link.download = 'family-tree-printout.pdf';
-			document.body.appendChild(link);
-			link.click();
-			link.remove();
-		} finally {
-			URL.revokeObjectURL(blobUrl);
-		}
 	}
 </script>
 

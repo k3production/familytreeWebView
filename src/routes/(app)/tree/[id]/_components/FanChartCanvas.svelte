@@ -5,7 +5,11 @@
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { ProjectedFamilyTree } from '#lib/types/tree.js';
 	import { cn } from '#lib/utils/cn.js';
-	import { computeFanChartLayout, type FanWedge } from '../fan-chart-layout.js';
+	import {
+		computeFanChartLayout,
+		type FanChartLayout,
+		type FanWedge
+	} from '../fan-chart-layout.js';
 	import { formatGenerationLabel, generationColorVar } from '../tree-visuals.js';
 	import TreeFindControl from './TreeFindControl.svelte';
 
@@ -91,6 +95,10 @@
 		scale = 1;
 		panX = 0;
 		panY = 0;
+	}
+
+	export function exportPdfLayout(): FanChartLayout {
+		return layout;
 	}
 
 	export function panToPerson(personId: string): void {

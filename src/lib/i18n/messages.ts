@@ -494,6 +494,16 @@ const en = {
 	'tree.backToSearch': 'Back to Search',
 	'tree.backToProfile': 'Back to Profile',
 	'tree.viewProfile': 'View Profile',
+	'tree.print.modalTitle': 'Print Options',
+	'tree.print.modalDescription': 'Choose how you want to download the family tree as a PDF.',
+	'tree.print.classicTitle': 'Classic Data Printout (PDF)',
+	'tree.print.classicDescription':
+		'Structured text and relationship summary matching the Profile printout.',
+	'tree.print.chartTitle': 'Current Chart as PDF',
+	'tree.print.chartDescription': 'Vector PDF of the currently visible Chart or Fan view.',
+	'tree.print.chartUnavailableInList':
+		'Switch to Chart View or Fan View to export the chart as PDF.',
+	'tree.print.chartError': 'Unable to export the chart as PDF right now. Please try again.',
 	'tree.controls.label': 'Family tree controls',
 	'tree.controls.chartTools': 'Chart Tools',
 	'tree.controls.viewChart': 'Chart View',
@@ -1310,6 +1320,16 @@ const id: Record<TranslationKey, string> = {
 	'tree.backToSearch': 'Kembali ke Pencarian',
 	'tree.backToProfile': 'Kembali ke Profil',
 	'tree.viewProfile': 'Lihat Profil',
+	'tree.print.modalTitle': 'Pilihan Cetak',
+	'tree.print.modalDescription': 'Pilih cara Anda ingin mengunduh bagan silsilah sebagai PDF.',
+	'tree.print.classicTitle': 'Cetak Data Klasik (PDF)',
+	'tree.print.classicDescription':
+		'Ringkasan teks dan hubungan terstruktur yang sama dengan cetakan Profil.',
+	'tree.print.chartTitle': 'Bagan Saat Ini sebagai PDF',
+	'tree.print.chartDescription': 'PDF vektor dari tampilan Bagan atau Kipas yang sedang terlihat.',
+	'tree.print.chartUnavailableInList':
+		'Beralih ke Tampilan Bagan atau Tampilan Kipas untuk mengekspor bagan sebagai PDF.',
+	'tree.print.chartError': 'Tidak dapat mengekspor bagan sebagai PDF saat ini. Silakan coba lagi.',
 	'tree.controls.label': 'Kontrol bagan silsilah',
 	'tree.controls.chartTools': 'Alat Bagan',
 	'tree.controls.viewChart': 'Tampilan Bagan',

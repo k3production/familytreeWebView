@@ -7,11 +7,13 @@
 	interface Props {
 		state: TreePageState;
 		locale?: Locale;
+		onPrintClassic?: () => Promise<void> | void;
+		onExportChartPdf?: () => Promise<void> | void;
 	}
 
-	let { state: pageState, locale = 'en' }: Props = $props();
+	let { state: pageState, locale = 'en', onPrintClassic, onExportChartPdf }: Props = $props();
 
 	setI18nContext(() => locale);
 </script>
 
-<TreeView state={pageState} />
+<TreeView state={pageState} {onPrintClassic} {onExportChartPdf} />

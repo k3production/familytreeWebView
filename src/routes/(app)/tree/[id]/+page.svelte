@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
+	import { downloadPersonPrintout } from '#lib/utils/printout.js';
 	import type { PageProps } from './$types';
 	import TreeView from './_components/TreeView.svelte';
 	import { TreePageState } from './tree-state.svelte.js';
@@ -39,6 +40,17 @@
 			void goto(resolve('/(app)/people/[id]', { id: personId }));
 		}
 	});
+
+	async function handlePrintClassic(): Promise<void> {
+		await downloadPersonPrintout({
+			printoutPath: resolve('/(app)/people/[id]/printout', { id: data.tree.rootPersonId }),
+			upDepth: data.tree.upDepth,
+			downDepth: data.tree.downDepth,
+			onUnauthorized: () => {
+				void goto(resolve('/login'));
+			}
+		});
+	}
 </script>
 
 <svelte:head>
@@ -46,5 +58,5 @@
 </svelte:head>
 
 {#key `${data.tree.rootPersonId}:${data.tree.upDepth}:${data.tree.downDepth}:${data.focusPersonId ?? ''}`}
-	<TreeView state={pageState} />
+	<TreeView state={pageState} onPrintClassic={handlePrintClassic} />
 {/key}

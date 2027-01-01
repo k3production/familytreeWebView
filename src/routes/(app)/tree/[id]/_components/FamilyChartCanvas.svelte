@@ -7,6 +7,7 @@
 	import type { ProjectedFamilyTree } from '#lib/types/tree.js';
 	import { cn } from '#lib/utils/cn.js';
 	import { adaptTreeToFamilyChart, compareFamilyChartChildren } from '../family-chart-adapter.js';
+	import type { ChartPdfCard, ChartPdfLink, ChartPdfSnapshot } from '../chart-pdf-export.js';
 	import { rebalanceMultiSpousePositions } from '../multi-spouse-layout.js';
 	import { pruneCollapsedHierarchy, type PrunableHierarchyNode } from '../tree-branches.js';
 	import type { ChartOrientation } from '../tree-state.svelte.js';
@@ -428,6 +429,52 @@
 			scale: 1,
 			transition_time: getTransitionMs()
 		});
+	}
+
+	export function exportPdfSnapshot(): ChartPdfSnapshot | null {
+		if (!chartInstance || !containerEl) return null;
+		const treeData = (chartInstance.store.getTree()?.data ?? []) as Array<
+			CardTreeDatum & CardPosDatum
+		>;
+		if (treeData.length === 0) return null;
+
+		const cards: ChartPdfCard[] = [];
+		for (const d of treeData) {
+			if (typeof d.x !== 'number' || typeof d.y !== 'number') continue;
+			const info = d.data.data ?? {};
+			const isEmpty = Boolean(d.data.to_add) || !info.fullName;
+			const personId = d.data.id;
+			const isCollapsed = !isEmpty && collapsedBranchIds.has(personId);
+			cards.push({
+				id: personId,
+				x: d.x,
+				y: d.y,
+				width: 240,
+				height: 96,
+				fullName: isEmpty ? '?' : String(info.fullName),
+				sex: isEmpty ? null : ((info.rawSex as 'M' | 'F' | null | undefined) ?? null),
+				generationOffset: Number(info.generationOffset ?? 0),
+				isDeceased: !isEmpty && Boolean(info.isDeceased),
+				isRoot: !isEmpty && Boolean(d.data.main),
+				isFocused: !isEmpty && Boolean(focusPersonId && personId === focusPersonId),
+				isEmpty,
+				isDuplicate: !isEmpty && Boolean(d.duplicate),
+				collapsedDescendantCount: isCollapsed ? (descendantCountById.get(personId) ?? 0) : 0
+			});
+		}
+
+		const links: ChartPdfLink[] = [];
+		const linkEls = containerEl.querySelectorAll<SVGPathElement>('.links_view path.link');
+		linkEls.forEach((pathEl) => {
+			const pathD = pathEl.getAttribute('d');
+			if (!pathD) return;
+			links.push({
+				pathD,
+				isExSpouse: pathEl.classList.contains('tree-link-ex-spouse')
+			});
+		});
+
+		return { cards, links };
 	}
 
 	function handleJump(personId: string): void {
