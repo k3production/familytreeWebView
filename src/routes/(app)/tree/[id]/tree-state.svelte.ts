@@ -38,11 +38,13 @@ export interface LineageListEntry {
 export interface TreePageStateOptions {
 	getTree: () => ProjectedFamilyTree;
 	getFocusPersonId?: () => string | null;
+	getFromProfile?: () => boolean;
 	onNavigateTree: (
 		personId: string,
 		upDepth: number,
 		downDepth: number,
-		focusPersonId?: string | null
+		focusPersonId?: string | null,
+		fromProfile?: boolean
 	) => void;
 	onOpenProfile: (personId: string) => void;
 }
@@ -50,11 +52,13 @@ export interface TreePageStateOptions {
 export class TreePageState {
 	private readonly getTree: () => ProjectedFamilyTree;
 	private readonly getFocusPersonId: () => string | null;
+	private readonly getFromProfile: () => boolean;
 	private readonly onNavigateTree: (
 		personId: string,
 		upDepth: number,
 		downDepth: number,
-		focusPersonId?: string | null
+		focusPersonId?: string | null,
+		fromProfile?: boolean
 	) => void;
 	private readonly onOpenProfile: (personId: string) => void;
 
@@ -70,6 +74,7 @@ export class TreePageState {
 	constructor(options: TreePageStateOptions) {
 		this.getTree = options.getTree;
 		this.getFocusPersonId = options.getFocusPersonId ?? (() => null);
+		this.getFromProfile = options.getFromProfile ?? (() => false);
 		this.onNavigateTree = options.onNavigateTree;
 		this.onOpenProfile = options.onOpenProfile;
 	}
@@ -81,6 +86,12 @@ export class TreePageState {
 	get focusPersonId(): string | null {
 		return this.getFocusPersonId();
 	}
+
+	get fromProfile(): boolean {
+		return this.getFromProfile();
+	}
+
+	profileTargetPersonId = $derived(this.focusPersonId ?? this.tree.rootPersonId);
 
 	nodeById = $derived.by(() => {
 		const map = new SvelteMap<string, ProjectedTreeNode>();
@@ -409,7 +420,14 @@ export class TreePageState {
 
 	centerOnPerson = (personId: string): void => {
 		this.selectedPersonId = null;
-		this.onNavigateTree(personId, this.tree.upDepth, this.tree.downDepth, null);
+		const preserveFromProfile = this.fromProfile && personId === this.focusPersonId;
+		this.onNavigateTree(
+			personId,
+			this.tree.upDepth,
+			this.tree.downDepth,
+			null,
+			preserveFromProfile
+		);
 	};
 
 	openFullFamily = (branch: TopAncestorBranch): void => {
@@ -420,11 +438,23 @@ export class TreePageState {
 			this.tree.maxDepth
 		);
 		const focusTarget = this.focusPersonId ?? this.tree.rootPersonId;
-		this.onNavigateTree(branch.primaryId, this.tree.upDepth, nextDown, focusTarget);
+		this.onNavigateTree(
+			branch.primaryId,
+			this.tree.upDepth,
+			nextDown,
+			focusTarget,
+			this.fromProfile
+		);
 	};
 
 	changeDepth = (upDepth: number, downDepth: number): void => {
-		this.onNavigateTree(this.tree.rootPersonId, upDepth, downDepth, this.focusPersonId);
+		this.onNavigateTree(
+			this.tree.rootPersonId,
+			upDepth,
+			downDepth,
+			this.focusPersonId,
+			this.fromProfile
+		);
 	};
 
 	openProfile = (personId: string): void => {

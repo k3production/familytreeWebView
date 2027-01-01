@@ -14,7 +14,7 @@ Under the **People** section in the sidebar ([AppSidebar.svelte](<../src/routes/
 | Add Family Member | `/people/add`    | Authenticated user + Person write permission  | Create a new person, optional photo, and linked relationships  |
 | _(Result click)_  | `/people/[id]`   | Authenticated user (Edit requires write perm) | View a person's profile and toggle Edit mode to update records |
 
-- **Breadcrumbs** ([AppHeader.svelte](<../src/routes/(app)/_components/AppHeader.svelte>)): `people` is non-linkable; numeric `[id]` segments display as **Details** (`breadcrumb.details`) so no PII appears in breadcrumbs or `<title>`.
+- **Breadcrumbs** ([AppHeader.svelte](<../src/routes/(app)/_components/AppHeader.svelte>)): `people` and `tree` are non-linkable; numeric/opaque `[id]` segments display as **Details** (`breadcrumb.details`) so no PII appears in breadcrumbs or `<title>`.
 - **Active Family Context:** All People operations require an active family (`activeFamilyId !== null`). If none is selected (e.g., Global Admin mode), an alert prompts the user to select an active family in the sidebar.
 - **Internationalization:** All UI labels, hints, warnings, and errors are defined for both English (`en`) and Bahasa Indonesia (`id`) in [messages.ts](../src/lib/i18n/messages.ts).
 
@@ -81,7 +81,11 @@ Under the **People** section in the sidebar ([AppSidebar.svelte](<../src/routes/
 
 ## 4. Person Details & Edit (`/people/[id]`)
 
-- **Server Load** ([+page.server.ts](<../src/routes/(app)/people/[id]/+page.server.ts>)): Fetches `GET /persons/{id}`, `GET /persons/{id}/parents`, `GET /persons/{id}/children`, and `GET /persons/{id}/partnerships` in parallel, resolves related person summaries, and projects only required view fields.
+- **Server Load** ([+page.server.ts](<../src/routes/(app)/people/[id]/+page.server.ts>)): Fetches `GET /persons/{id}`, `GET /persons/{id}/parents`, `GET /persons/{id}/children`, and `GET /persons/{id}/partnerships` in parallel, resolves related person summaries, derives read-only siblings (including half-sibling other parents), resolves child co-parents (reused by relationship suggestions), and projects only required view fields.
+- **Relationships Order:** Displayed in the order **Parents**, **Siblings** (`Saudara` in Bahasa Indonesia), **Partnerships**, and **Children**.
+  - **Siblings:** Displays a type badge on every sibling (`Sibling` / `Saudara Kandung`, `Paternal Half Sibling` / `Saudara seayah`, `Maternal Half Sibling` / `Saudara seibu`, or `Half-sibling` / `Saudara seayah/seibu` when shared parent sex is unspecified). When half-siblings are present, groups full siblings together and groups half-siblings by the shared parent and their partner (or `Other parent unknown`).
+  - **Children:** When a person has multiple partnerships or children with multiple distinct co-parents, groups children by spouse (ordered by the partnerships list, followed by `Other parent unknown`, and `New children (unsaved)` for newly added rows in edit mode).
+- **Header Actions & Navigation:** Top-right header actions follow a consistent left-to-right order across Profile and Tree views (`Back to Search` → `View Family Tree` with `?from=profile` → `Print PDF` → `Edit / Cancel Edit`), using `≥ 48×48px` responsive controls (`sr-only sm:not-sr-only` + `title` on `< sm`).
 - **View Mode (Default):** All fields and relationship controls are read-only; linked related persons are clickable to navigate to their profiles; existing photos load through the authenticated BFF proxy (`GET /people/api/persons/{id}/photos/{photoId}`).
 - **Edit Mode Toggle:** A top-right **Edit / Cancel Edit** button (shown when the user has write permission) toggles edit mode.
   - In Edit mode, all personal fields, photo controls (choose/replace/remove), and relationship tables (add/remove/search/quick-add/partnership edits) are enabled.

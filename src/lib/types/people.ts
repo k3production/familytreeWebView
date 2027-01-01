@@ -23,15 +23,21 @@ export interface ProjectedPersonDetail {
 	photoId: number | null;
 }
 
+export type SiblingType = 'FULL' | 'PATERNAL_HALF' | 'MATERNAL_HALF' | 'HALF';
+
 export interface ProjectedPersonParentChild {
 	relationshipId: number;
 	person: ProjectedPersonSummary;
+	otherParent?: ProjectedPersonSummary | null;
 }
 
 export interface ProjectedPersonSibling {
 	person: ProjectedPersonSummary;
 	sharedParentIds: number[];
 	isHalfSibling: boolean;
+	siblingType?: SiblingType;
+	sharedParent?: ProjectedPersonSummary | null;
+	otherParent?: ProjectedPersonSummary | null;
 }
 
 export interface ProjectedPersonPartnership {

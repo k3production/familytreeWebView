@@ -27,6 +27,10 @@
 	let chartCanvas = $state<ChartCanvasHandle | null>(null);
 	let fanCanvas = $state<ChartCanvasHandle | null>(null);
 
+	const profileActionLabel = $derived(
+		pageState.fromProfile ? i18n.t('tree.backToProfile') : i18n.t('tree.viewProfile')
+	);
+
 	onMount(() => {
 		if (!pageState.focusPersonId || typeof window === 'undefined') return;
 		const isLargeViewport = window.matchMedia('(min-width: 768px) and (min-height: 500px)').matches;
@@ -61,7 +65,7 @@
 
 <section aria-labelledby="family-tree-heading" class="mx-auto flex w-full max-w-7xl flex-col gap-4">
 	<header
-		class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-brand-border bg-brand-card p-4 shadow-xs sm:p-5"
+		class="flex flex-col gap-4 rounded-2xl border-2 border-brand-border bg-brand-card p-4 shadow-xs sm:p-5 md:flex-row md:items-center md:justify-between"
 	>
 		<div class="min-w-0">
 			<h1
@@ -78,13 +82,25 @@
 			{/if}
 		</div>
 
-		<a
-			href={resolve('/(app)/people/search')}
-			class={linkButtonClasses({ variant: 'secondary', size: 'md' })}
-		>
-			<i class="bi bi-arrow-left text-lg leading-none" aria-hidden="true"></i>
-			<span>{i18n.t('tree.backToSearch')}</span>
-		</a>
+		<div class="flex shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-3">
+			<a
+				href={resolve('/(app)/people/search')}
+				title={i18n.t('common.backToSearch')}
+				class={linkButtonClasses({ variant: 'secondary', size: 'md' })}
+			>
+				<i class="bi bi-arrow-left text-lg leading-none" aria-hidden="true"></i>
+				<span class="sr-only sm:not-sr-only">{i18n.t('common.backToSearch')}</span>
+			</a>
+
+			<a
+				href={resolve('/(app)/people/[id]', { id: pageState.profileTargetPersonId })}
+				title={profileActionLabel}
+				class={linkButtonClasses({ variant: 'secondary', size: 'md' })}
+			>
+				<i class="bi bi-person-vcard text-lg leading-none" aria-hidden="true"></i>
+				<span class="sr-only sm:not-sr-only">{profileActionLabel}</span>
+			</a>
+		</div>
 	</header>
 
 	<TreeControls state={pageState} />

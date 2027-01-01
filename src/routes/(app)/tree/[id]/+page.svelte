@@ -14,11 +14,13 @@
 	const pageState = new TreePageState({
 		getTree: () => data.tree,
 		getFocusPersonId: () => data.focusPersonId,
+		getFromProfile: () => data.fromProfile,
 		onNavigateTree: (
 			personId: string,
 			upDepth: number,
 			downDepth: number,
-			focusPersonId?: string | null
+			focusPersonId?: string | null,
+			fromProfile = false
 		) => {
 			const params = new SvelteURLSearchParams({
 				up: String(upDepth),
@@ -26,6 +28,9 @@
 			});
 			if (focusPersonId && focusPersonId !== personId) {
 				params.set('focus', focusPersonId);
+			}
+			if (fromProfile) {
+				params.set('from', 'profile');
 			}
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			void goto(`${resolve('/(app)/tree/[id]', { id: personId })}?${params.toString()}`);

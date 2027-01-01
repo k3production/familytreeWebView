@@ -1,28 +1,54 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { resolve } from '$app/paths';
 	import Alert from '#lib/components/ui/Alert.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
-	import { inputClasses } from '#lib/components/ui/styles.js';
+	import { inputClasses, linkButtonClasses } from '#lib/components/ui/styles.js';
+	import type { TranslationKey } from '#lib/i18n/messages.js';
 	import { getI18nContext } from '#lib/state/i18n.svelte.js';
 	import type { PartnershipStatus } from '#lib/types/api.js';
-	import type { ProjectedPersonSummary } from '#lib/types/people.js';
+	import type {
+		ProjectedPersonSibling,
+		ProjectedPersonSummary,
+		SiblingType
+	} from '#lib/types/people.js';
 	import { cn } from '#lib/utils/cn.js';
 	import FlexibleDateInput from '../../add/_components/FlexibleDateInput.svelte';
 	import type { RelationshipRole } from '../../add/add-member-state.svelte.js';
 	import { formatPersonDisambiguation } from '../../add/validation.js';
-	import type { PersonDetailState } from '../person-detail-state.svelte.js';
+	import type {
+		EditableRelationshipRow,
+		PersonDetailState
+	} from '../person-detail-state.svelte.js';
 	import RelationshipSuggestionsPanel from './RelationshipSuggestionsPanel.svelte';
 
 	interface Props {
 		state: PersonDetailState;
 		debounceMs?: number;
 		onOpenTree?: () => void;
+		onPrint?: () => Promise<void> | void;
 	}
 
-	let { state: pageState, debounceMs = 250, onOpenTree }: Props = $props();
+	let { state: pageState, debounceMs = 250, onOpenTree, onPrint }: Props = $props();
 
 	const i18n = getI18nContext();
+
+	let printing = $state(false);
+	let printError = $state(false);
+
+	async function handlePrintClick(): Promise<void> {
+		if (!onPrint || printing) return;
+		printing = true;
+		printError = false;
+		try {
+			await onPrint();
+		} catch {
+			printError = true;
+		} finally {
+			printing = false;
+		}
+	}
 	let fileInputEl = $state<HTMLInputElement | null>(null);
 
 	// Inline search state for relationship comboboxes keyed by rowId
@@ -206,7 +232,122 @@
 			clearRowSearchState(targetRowId);
 		}
 	}
+
+	function resolveSiblingType(sibling: ProjectedPersonSibling): SiblingType {
+		if (sibling.siblingType) return sibling.siblingType;
+		if (!sibling.isHalfSibling) return 'FULL';
+		if (sibling.sharedParent?.sex === 'M') return 'PATERNAL_HALF';
+		if (sibling.sharedParent?.sex === 'F') return 'MATERNAL_HALF';
+		return 'HALF';
+	}
+
+	function siblingBadgeKey(type: SiblingType): TranslationKey {
+		switch (type) {
+			case 'FULL':
+				return 'people.detail.siblings.fullSiblingBadge';
+			case 'PATERNAL_HALF':
+				return 'people.detail.siblings.paternalHalfSiblingBadge';
+			case 'MATERNAL_HALF':
+				return 'people.detail.siblings.maternalHalfSiblingBadge';
+			case 'HALF':
+				return 'people.detail.siblings.halfSiblingBadge';
+		}
+	}
+
+	function siblingBadgeClasses(type: SiblingType): string {
+		switch (type) {
+			case 'FULL':
+				return 'border-brand-border bg-brand-surface text-brand-ink';
+			case 'PATERNAL_HALF':
+				return 'border-sky-300 bg-sky-50 text-sky-900';
+			case 'MATERNAL_HALF':
+				return 'border-rose-300 bg-rose-50 text-rose-900';
+			case 'HALF':
+				return 'border-brand-primary/40 bg-brand-card text-brand-primary';
+		}
+	}
 </script>
+
+{#snippet inlinePersonLink(person: ProjectedPersonSummary)}
+	{#if !pageState.editMode}
+		<button
+			type="button"
+			onclick={() => pageState.openRelatedPerson(person)}
+			class="inline-flex min-h-12 cursor-pointer items-center font-bold text-brand-primary underline underline-offset-4 hover:text-brand-primary-hover focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
+		>
+			{person.fullName}
+		</button>
+	{:else}
+		<span class="font-bold text-brand-ink">{person.fullName}</span>
+	{/if}
+{/snippet}
+
+{#snippet siblingRowItem(sibling: ProjectedPersonSibling)}
+	{@const details = formatPersonDisambiguation(sibling.person)}
+	{@const sType = resolveSiblingType(sibling)}
+	<div
+		class="flex min-h-12 flex-col justify-center gap-1 border-b border-brand-border px-4 py-3 last:border-b-0 odd:bg-brand-card even:bg-brand-surface"
+	>
+		<div class="flex flex-wrap items-center gap-2">
+			{#if !pageState.editMode}
+				<button
+					type="button"
+					onclick={() => pageState.openRelatedPerson(sibling.person)}
+					class="min-h-12 cursor-pointer text-left text-base font-bold text-brand-primary underline underline-offset-4 hover:text-brand-primary-hover focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
+				>
+					{sibling.person.fullName}
+				</button>
+			{:else}
+				<span class="text-base font-semibold text-brand-ink">
+					{sibling.person.fullName}
+				</span>
+			{/if}
+			<span
+				class="rounded-md border border-brand-border bg-brand-card px-2 py-0.5 text-sm text-brand-muted"
+			>
+				#{sibling.person.id}
+			</span>
+			<span
+				class={cn(
+					'rounded-md border px-2 py-0.5 text-sm font-semibold',
+					siblingBadgeClasses(sType)
+				)}
+			>
+				{i18n.t(siblingBadgeKey(sType))}
+			</span>
+		</div>
+		{#if details}
+			<p class="text-base text-brand-muted">{details}</p>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet childRowItem(row: EditableRelationshipRow, inputId: string)}
+	<div
+		class="flex flex-col gap-3 border-b border-brand-border p-3 last:border-b-0 odd:bg-brand-card even:bg-brand-surface sm:flex-row sm:items-start"
+	>
+		<div class="min-w-0 flex-1">
+			{@render relationshipPersonCell('child', row.rowId, row.selectedPerson, inputId)}
+			{#if row.errorKey || row.errorMessage}
+				<p role="alert" class="mt-1.5 text-base font-medium text-brand-error-ink">
+					{row.errorKey ? i18n.t(row.errorKey) : row.errorMessage}
+				</p>
+			{/if}
+		</div>
+		{#if pageState.editMode}
+			<Button
+				variant="danger-outline"
+				size="icon"
+				disabled={fieldsDisabled}
+				onclick={() => handleRemoveRow('child', row.rowId)}
+				aria-label={i18n.t('people.add.rel.removeRow')}
+				title={i18n.t('people.add.rel.removeRow')}
+			>
+				<i class="bi bi-trash text-base leading-none" aria-hidden="true"></i>
+			</Button>
+		{/if}
+	</div>
+{/snippet}
 
 {#snippet relationshipPersonCell(
 	role: RelationshipRole,
@@ -359,10 +500,41 @@
 		</div>
 
 		<div class="flex shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-3">
+			<a
+				href={resolve('/(app)/people/search')}
+				title={i18n.t('common.backToSearch')}
+				class={linkButtonClasses({ variant: 'secondary', size: 'md' })}
+			>
+				<i class="bi bi-arrow-left text-lg leading-none" aria-hidden="true"></i>
+				<span class="sr-only sm:not-sr-only">{i18n.t('common.backToSearch')}</span>
+			</a>
+
 			{#if onOpenTree && pageState.hasActiveFamily}
 				<Button variant="secondary" onclick={onOpenTree} title={i18n.t('people.detail.viewTree')}>
 					<i class="bi bi-diagram-3 text-lg leading-none" aria-hidden="true"></i>
-					<span>{i18n.t('people.detail.viewTree')}</span>
+					<span class="sr-only sm:not-sr-only">{i18n.t('people.detail.viewTree')}</span>
+				</Button>
+			{/if}
+
+			{#if onPrint && pageState.hasActiveFamily}
+				<Button
+					variant="secondary"
+					onclick={handlePrintClick}
+					disabled={printing || pageState.saving}
+					title={printing ? i18n.t('people.detail.printing') : i18n.t('people.detail.print')}
+				>
+					<i
+						class={cn(
+							'bi text-lg leading-none',
+							printing
+								? 'bi-arrow-repeat inline-block animate-spin motion-reduce:animate-none'
+								: 'bi-printer'
+						)}
+						aria-hidden="true"
+					></i>
+					<span class="sr-only sm:not-sr-only">
+						{printing ? i18n.t('people.detail.printing') : i18n.t('people.detail.print')}
+					</span>
 				</Button>
 			{/if}
 
@@ -380,7 +552,7 @@
 						class="bi {pageState.editMode ? 'bi-x-lg' : 'bi-pencil-square'} text-lg leading-none"
 						aria-hidden="true"
 					></i>
-					<span>
+					<span class="sr-only sm:not-sr-only">
 						{pageState.editMode
 							? i18n.t('people.detail.action.cancelEdit')
 							: i18n.t('people.detail.action.edit')}
@@ -410,6 +582,17 @@
 			ondismiss={pageState.dismissSuccessBanner}
 		>
 			<p>{i18n.t('people.pendingApproval.banner')}</p>
+		</Alert>
+	{/if}
+
+	{#if printError}
+		<Alert
+			icon="bi-exclamation-circle-fill"
+			dismissible
+			dismissLabel={i18n.t('sidebar.close')}
+			ondismiss={() => (printError = false)}
+		>
+			<p>{i18n.t('people.detail.printError')}</p>
 		</Alert>
 	{/if}
 
@@ -755,101 +938,50 @@
 							? i18n.t('people.detail.siblings.emptyNoParents')
 							: i18n.t('people.detail.siblings.emptyNone')}
 					</p>
-				{:else}
-					<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
-						{#each pageState.siblings as sibling (sibling.person.id)}
-							{@const details = formatPersonDisambiguation(sibling.person)}
-							<div
-								class="flex min-h-12 flex-col justify-center gap-1 border-b border-brand-border px-4 py-3 last:border-b-0 odd:bg-brand-card even:bg-brand-surface"
-							>
-								<div class="flex flex-wrap items-center gap-2">
-									{#if !pageState.editMode}
-										<button
-											type="button"
-											onclick={() => pageState.openRelatedPerson(sibling.person)}
-											class="min-h-12 cursor-pointer text-left text-base font-bold text-brand-primary underline underline-offset-4 hover:text-brand-primary-hover focus-visible:ring-4 focus-visible:ring-brand-primary/25 focus-visible:outline-hidden"
-										>
-											{sibling.person.fullName}
-										</button>
+				{:else if pageState.hasHalfSiblings}
+					<div class="flex flex-col gap-4">
+						{#each pageState.siblingGroups as group (group.key)}
+							<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
+								<div
+									class="flex flex-wrap items-center gap-1.5 border-b-2 border-brand-border bg-brand-surface px-4 py-2.5 text-base text-brand-ink"
+								>
+									{#if group.kind === 'FULL'}
+										{#if group.sharedParents.length > 0}
+											{#each group.sharedParents as parent, pIdx (parent.id)}
+												{#if pIdx > 0}
+													<span class="text-brand-muted">&amp;</span>
+												{/if}
+												{@render inlinePersonLink(parent)}
+											{/each}
+										{:else}
+											<span class="font-bold">
+												{i18n.t('people.detail.siblings.fullSiblingBadge')}
+											</span>
+										{/if}
 									{:else}
-										<span class="text-base font-semibold text-brand-ink">
-											{sibling.person.fullName}
-										</span>
-									{/if}
-									<span
-										class="rounded-md border border-brand-border bg-brand-card px-2 py-0.5 text-sm text-brand-muted"
-									>
-										#{sibling.person.id}
-									</span>
-									{#if sibling.isHalfSibling}
-										<span
-											class="rounded-md border border-brand-primary/40 bg-brand-card px-2 py-0.5 text-sm font-semibold text-brand-primary"
-										>
-											{i18n.t('people.detail.siblings.halfSiblingBadge')}
-										</span>
+										{#if group.sharedParents.length > 0}
+											{@render inlinePersonLink(group.sharedParents[0])}
+											<span class="text-brand-muted">&amp;</span>
+										{/if}
+										{#if group.otherParent}
+											{@render inlinePersonLink(group.otherParent)}
+										{:else}
+											<span class="font-semibold text-brand-muted">
+												{i18n.t('people.detail.siblings.groupOtherParentUnknown')}
+											</span>
+										{/if}
 									{/if}
 								</div>
-								{#if details}
-									<p class="text-base text-brand-muted">{details}</p>
-								{/if}
+								{#each group.siblings as sibling (sibling.person.id)}
+									{@render siblingRowItem(sibling)}
+								{/each}
 							</div>
 						{/each}
 					</div>
-				{/if}
-			</section>
-
-			<!-- Children -->
-			<section aria-labelledby="detail-children-heading" class="flex flex-col gap-3">
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<h3 id="detail-children-heading" class="text-lg font-bold text-brand-ink">
-						{i18n.t('people.add.rel.childrenTitle')}
-					</h3>
-					{#if pageState.editMode}
-						<Button
-							variant="outline-primary"
-							onclick={() => pageState.addRow('child')}
-							disabled={fieldsDisabled}
-						>
-							<i class="bi bi-plus-lg text-base leading-none" aria-hidden="true"></i>
-							<span>{i18n.t('people.add.rel.addChildRow')}</span>
-						</Button>
-					{/if}
-				</div>
-
-				{#if pageState.childRows.length === 0}
-					<p class="text-base text-brand-muted">{i18n.t('people.detail.emptyRelationships')}</p>
 				{:else}
 					<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
-						{#each pageState.childRows as row, idx (row.rowId)}
-							<div
-								class="flex flex-col gap-3 border-b border-brand-border p-3 last:border-b-0 odd:bg-brand-card even:bg-brand-surface sm:flex-row sm:items-start"
-							>
-								<div class="min-w-0 flex-1">
-									{@render relationshipPersonCell(
-										'child',
-										row.rowId,
-										row.selectedPerson,
-										`detail-child-${idx}`
-									)}
-									{#if row.errorKey || row.errorMessage}
-										<p role="alert" class="mt-1.5 text-base font-medium text-brand-error-ink">
-											{row.errorKey ? i18n.t(row.errorKey) : row.errorMessage}
-										</p>
-									{/if}
-								</div>
-								{#if pageState.editMode}
-									<Button
-										variant="danger-outline"
-										size="icon"
-										disabled={fieldsDisabled}
-										onclick={() => handleRemoveRow('child', row.rowId)}
-										aria-label={i18n.t('people.add.rel.removeRow')}
-										title={i18n.t('people.add.rel.removeRow')}
-									>
-										<i class="bi bi-trash text-base leading-none" aria-hidden="true"></i>
-									</Button>
-								{/if}
-							</div>
+						{#each pageState.siblings as sibling (sibling.person.id)}
+							{@render siblingRowItem(sibling)}
 						{/each}
 					</div>
 				{/if}
@@ -958,6 +1090,72 @@
 									</p>
 								{/if}
 							</div>
+						{/each}
+					</div>
+				{/if}
+			</section>
+
+			<!-- Children -->
+			<section aria-labelledby="detail-children-heading" class="flex flex-col gap-3">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<h3 id="detail-children-heading" class="text-lg font-bold text-brand-ink">
+						{i18n.t('people.add.rel.childrenTitle')}
+					</h3>
+					{#if pageState.editMode}
+						<Button
+							variant="outline-primary"
+							onclick={() => pageState.addRow('child')}
+							disabled={fieldsDisabled}
+						>
+							<i class="bi bi-plus-lg text-base leading-none" aria-hidden="true"></i>
+							<span>{i18n.t('people.add.rel.addChildRow')}</span>
+						</Button>
+					{/if}
+				</div>
+
+				{#if pageState.childRows.length === 0}
+					<p class="text-base text-brand-muted">{i18n.t('people.detail.emptyRelationships')}</p>
+				{:else if pageState.shouldGroupChildrenBySpouse}
+					<div class="flex flex-col gap-4">
+						{#each pageState.childGroups as group (group.key)}
+							<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
+								<div
+									class="flex flex-wrap items-center gap-2 border-b-2 border-brand-border bg-brand-surface px-4 py-2.5 text-base text-brand-ink"
+								>
+									{#if group.kind === 'PARTNER' && group.partner}
+										<span class="font-semibold text-brand-muted">
+											{i18n.t('people.detail.children.groupWithPartner')}
+										</span>
+										{@render inlinePersonLink(group.partner)}
+										{#if group.partnershipStatus}
+											<span
+												class="rounded-md border border-brand-border bg-brand-card px-2 py-0.5 text-sm font-medium text-brand-muted"
+											>
+												{group.partnershipStatus === 'EX_SPOUSE'
+													? i18n.t('people.add.rel.status.EX_SPOUSE')
+													: i18n.t('people.add.rel.status.SPOUSE')}
+											</span>
+										{/if}
+									{:else if group.kind === 'UNSAVED'}
+										<span class="font-semibold text-brand-muted">
+											{i18n.t('people.detail.children.groupNewUnsaved')}
+										</span>
+									{:else}
+										<span class="font-semibold text-brand-muted">
+											{i18n.t('people.detail.children.groupOtherParentUnknown')}
+										</span>
+									{/if}
+								</div>
+								{#each group.rows as row (row.rowId)}
+									{@render childRowItem(row, `detail-child-${row.rowId}`)}
+								{/each}
+							</div>
+						{/each}
+					</div>
+				{:else}
+					<div class="flex flex-col overflow-hidden rounded-xl border-2 border-brand-border">
+						{#each pageState.childRows as row, idx (row.rowId)}
+							{@render childRowItem(row, `detail-child-${idx}`)}
 						{/each}
 					</div>
 				{/if}

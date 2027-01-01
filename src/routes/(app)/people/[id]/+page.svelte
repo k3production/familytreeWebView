@@ -64,7 +64,36 @@
 	);
 	function handleOpenTree(): void {
 		if (!page.params.id) return;
-		void goto(resolve('/(app)/tree/[id]', { id: page.params.id }));
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(`${resolve('/(app)/tree/[id]', { id: page.params.id })}?from=profile`);
+	}
+
+	async function handlePrint(): Promise<void> {
+		if (!page.params.id) return;
+		const printoutPath = resolve('/(app)/people/[id]/printout', { id: page.params.id });
+		const response = await fetch(`${printoutPath}?download=true`, {
+			method: 'GET',
+			headers: { Accept: 'application/pdf' }
+		});
+		if (response.status === 401) {
+			void goto(resolve('/login'));
+			return;
+		}
+		if (!response.ok) {
+			throw new Error(`Printout request failed with status ${response.status}`);
+		}
+		const blob = await response.blob();
+		const blobUrl = URL.createObjectURL(blob);
+		try {
+			const link = document.createElement('a');
+			link.href = blobUrl;
+			link.download = 'family-tree-printout.pdf';
+			document.body.appendChild(link);
+			link.click();
+			link.remove();
+		} finally {
+			URL.revokeObjectURL(blobUrl);
+		}
 	}
 </script>
 
@@ -73,5 +102,5 @@
 </svelte:head>
 
 {#key data.person.id}
-	<PersonDetailView state={pageState} onOpenTree={handleOpenTree} />
+	<PersonDetailView state={pageState} onOpenTree={handleOpenTree} onPrint={handlePrint} />
 {/key}

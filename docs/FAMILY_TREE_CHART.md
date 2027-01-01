@@ -24,13 +24,15 @@ The feature was designed and implemented iteratively around real genealogy quirk
 
 ## 2. Navigation, Routes & URL Contract
 
-| Entry Point                                         | Target Route | Access Requirement                         |
-| :-------------------------------------------------- | :----------- | :----------------------------------------- |
-| `/people/search` (**View tree** button per result)  | `/tree/[id]` | Authenticated user + active family context |
-| `/people/[id]` (**View Family Tree** header button) | `/tree/[id]` | Authenticated user + active family context |
+| Entry Point                                         | Target Route              | Access Requirement                         |
+| :-------------------------------------------------- | :------------------------ | :----------------------------------------- |
+| `/people/search` (**View tree** button per result)  | `/tree/[id]`              | Authenticated user + active family context |
+| `/people/[id]` (**View Family Tree** header button) | `/tree/[id]?from=profile` | Authenticated user + active family context |
 
 - **Opaque Identifiers:** `[id]` and optional `?focus=` use family-scoped opaque tokens via `encodePersonId` / `decodePersonId` ([person-id.ts](../src/lib/server/person-id.ts)). Invalid or unauthorized tokens return a uniform `404`.
-- **Non-PII Query Parameters:** `?up=<1..20>&down=<1..20>&focus=<opaqueToken>`. No names, numeric IDs, or dates appear in URLs or `<title>`.
+- **Non-PII Query Parameters:** `?up=<1..20>&down=<1..20>&focus=<opaqueToken>&from=profile`. No names, numeric IDs, or dates appear in URLs or `<title>`.
+- **Consistent Header Navigation:** The Tree View header renders **Back to Search** (`/people/search`) alongside **Back to Profile** (when `from=profile`) or **View Profile** (otherwise), targeting `focusPersonId ?? rootPersonId`. `from=profile` is preserved across depth changes, **Full Family** view, and returning to the focused person, and cleared when re-centering on a different relative. Both Profile and Tree headers follow the same responsive icon-button pattern (`sr-only sm:not-sr-only` + `title` on `< sm`).
+- **Breadcrumbs:** `tree` is localized via `tree.heading` (`Family Tree` / `Bagan Silsilah`) and marked non-linkable in [AppHeader.svelte](<../src/routes/(app)/_components/AppHeader.svelte>) so clicking it does not navigate to a 404.
 - **Response Hardening:** `/tree/[id]/+page.server.ts` enforces auth and active family directly in the `load` function and sets `Cache-Control: no-store, private` and `Pragma: no-cache`.
 
 ---

@@ -846,4 +846,273 @@ describe('PersonDetailView component flows', () => {
 			expect(state.suggestions).toHaveLength(0);
 		});
 	});
+
+	it('triggers Print PDF action with pending state and shows an alert on failure', async () => {
+		let rejectPrint!: (err: Error) => void;
+		const onPrint = vi.fn(
+			() =>
+				new Promise<void>((_resolve, reject) => {
+					rejectPrint = reject;
+				})
+		);
+
+		const state = new PersonDetailState({
+			person: basePerson,
+			parents: baseParents,
+			children: baseChildren,
+			partnerships: basePartnerships,
+			hasActiveFamily: true,
+			api: createMockApi()
+		});
+
+		render(PersonDetailTestHost, { state, onPrint });
+
+		const printBtn = screen.getByRole('button', { name: /Print PDF/i });
+		await fireEvent.click(printBtn);
+
+		expect(onPrint).toHaveBeenCalledTimes(1);
+		expect(screen.getByRole('button', { name: /Generating PDF/i })).toBeDisabled();
+
+		rejectPrint(new Error('backend error'));
+
+		await waitFor(() => {
+			expect(
+				screen.getByText(/Unable to generate the PDF printout right now/i)
+			).toBeInTheDocument();
+		});
+		expect(screen.getByRole('button', { name: /Print PDF/i })).toBeEnabled();
+	});
+
+	it('renders Partnerships section before Children section', () => {
+		const state = new PersonDetailState({
+			person: basePerson,
+			parents: baseParents,
+			children: [
+				{
+					relationshipId: 801,
+					person: { id: 60, fullName: 'Anak Satu', dateOfBirth: '2000', sex: 'M', alias: null }
+				}
+			],
+			partnerships: basePartnerships,
+			api: createMockApi()
+		});
+
+		render(PersonDetailTestHost, { state });
+
+		const partnershipsHeading = screen.getByRole('heading', { name: /Partnerships/i });
+		const childrenHeading = screen.getByRole('heading', { name: /Children/i });
+		const position = partnershipsHeading.compareDocumentPosition(childrenHeading);
+		expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+
+	it('renders 3 sibling badge types in English and Indonesian and groups half-siblings by partner', () => {
+		const father = {
+			id: 10,
+			fullName: 'Ayah Santoso',
+			dateOfBirth: '1945',
+			sex: 'M' as const,
+			alias: null
+		};
+		const mother = {
+			id: 11,
+			fullName: 'Ibu Santoso',
+			dateOfBirth: '1948',
+			sex: 'F' as const,
+			alias: null
+		};
+		const stepMother = {
+			id: 12,
+			fullName: 'Ibu Kedua',
+			dateOfBirth: '1950',
+			sex: 'F' as const,
+			alias: null
+		};
+		const stepFather = {
+			id: 13,
+			fullName: 'Ayah Kedua',
+			dateOfBirth: '1946',
+			sex: 'M' as const,
+			alias: null
+		};
+
+		const siblings: ProjectedPersonSibling[] = [
+			{
+				person: { id: 51, fullName: 'Ani Santoso', dateOfBirth: '1973', sex: 'F', alias: null },
+				sharedParentIds: [10, 11],
+				isHalfSibling: false,
+				siblingType: 'FULL'
+			},
+			{
+				person: { id: 52, fullName: 'Doni Santoso', dateOfBirth: '1978', sex: 'M', alias: null },
+				sharedParentIds: [10],
+				isHalfSibling: true,
+				siblingType: 'PATERNAL_HALF',
+				sharedParent: father,
+				otherParent: stepMother
+			},
+			{
+				person: { id: 53, fullName: 'Eka Santoso', dateOfBirth: '1980', sex: 'F', alias: null },
+				sharedParentIds: [11],
+				isHalfSibling: true,
+				siblingType: 'MATERNAL_HALF',
+				sharedParent: mother,
+				otherParent: stepFather
+			},
+			{
+				person: { id: 54, fullName: 'Fajar Santoso', dateOfBirth: '1982', sex: 'M', alias: null },
+				sharedParentIds: [10],
+				isHalfSibling: true,
+				siblingType: 'PATERNAL_HALF',
+				sharedParent: father,
+				otherParent: null
+			}
+		];
+
+		const state = new PersonDetailState({
+			person: basePerson,
+			parents: [
+				{ relationshipId: 701, person: father },
+				{ relationshipId: 702, person: mother }
+			],
+			children: [],
+			partnerships: [],
+			siblings,
+			api: createMockApi()
+		});
+
+		render(PersonDetailTestHost, { state, locale: 'en' });
+
+		// English badges
+		expect(screen.getByText('Sibling')).toBeInTheDocument();
+		expect(screen.getAllByText('Paternal Half Sibling')).toHaveLength(2);
+		expect(screen.getByText('Maternal Half Sibling')).toBeInTheDocument();
+
+		// Partner group headers rendered
+		expect(screen.getByRole('button', { name: 'Ibu Kedua' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Ayah Kedua' })).toBeInTheDocument();
+		expect(screen.getByText('Other parent unknown')).toBeInTheDocument();
+
+		cleanup();
+
+		// Indonesian locale: "Saudara" heading and Indonesian badges
+		render(PersonDetailTestHost, { state, locale: 'id' });
+		expect(screen.getByRole('heading', { name: 'Saudara' })).toBeInTheDocument();
+		expect(screen.getByText('Saudara Kandung')).toBeInTheDocument();
+		expect(screen.getAllByText('Saudara seayah')).toHaveLength(2);
+		expect(screen.getByText('Saudara seibu')).toBeInTheDocument();
+		expect(screen.getByText('Orang tua lainnya tidak diketahui')).toBeInTheDocument();
+	});
+
+	it('groups children by spouse when a person has multiple spouses and places new edit rows in an unsaved group', async () => {
+		const spouse1 = {
+			id: 30,
+			fullName: 'Siti Rahayu',
+			dateOfBirth: '1972',
+			sex: 'F' as const,
+			alias: null
+		};
+		const spouse2 = {
+			id: 31,
+			fullName: 'Dewi Lestari',
+			dateOfBirth: '1975',
+			sex: 'F' as const,
+			alias: null
+		};
+
+		const state = new PersonDetailState({
+			person: basePerson,
+			parents: baseParents,
+			partnerships: [
+				{
+					relationshipId: 901,
+					person: spouse1,
+					status: 'EX_SPOUSE',
+					startDate: '1995',
+					endDate: '2005'
+				},
+				{
+					relationshipId: 902,
+					person: spouse2,
+					status: 'SPOUSE',
+					startDate: '2008',
+					endDate: ''
+				}
+			],
+			children: [
+				{
+					relationshipId: 801,
+					person: { id: 60, fullName: 'Anak Pertama', dateOfBirth: '1998', sex: 'M', alias: null },
+					otherParent: spouse1
+				},
+				{
+					relationshipId: 802,
+					person: { id: 61, fullName: 'Anak Kedua', dateOfBirth: '2010', sex: 'F', alias: null },
+					otherParent: spouse2
+				},
+				{
+					relationshipId: 803,
+					person: { id: 62, fullName: 'Anak Ketiga', dateOfBirth: '2012', sex: 'M', alias: null },
+					otherParent: null
+				}
+			],
+			api: createMockApi()
+		});
+
+		render(PersonDetailTestHost, { state });
+
+		expect(state.shouldGroupChildrenBySpouse).toBe(true);
+		expect(state.childGroups.map((g) => g.key)).toEqual(['partner:30', 'partner:31', 'unknown']);
+		expect(screen.getAllByText('With')).toHaveLength(2);
+		expect(screen.getByText('Other parent unknown')).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Anak Pertama' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Anak Kedua' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Anak Ketiga' })).toBeInTheDocument();
+
+		// Enter edit mode and add a new child row -> placed in "New children (unsaved)" group
+		await fireEvent.click(screen.getByRole('button', { name: /^Edit$/i }));
+		await fireEvent.click(screen.getByRole('button', { name: /Add Child Row/i }));
+
+		expect(screen.getByText('New children (unsaved)')).toBeInTheDocument();
+		expect(state.childGroups.map((g) => g.key)).toEqual([
+			'partner:30',
+			'partner:31',
+			'unknown',
+			'unsaved'
+		]);
+	});
+
+	it('renders Back to Search, View Family Tree, Print PDF, and Edit in consistent header order', async () => {
+		const onOpenTree = vi.fn();
+		const onPrint = vi.fn();
+		const state = new PersonDetailState({
+			person: basePerson,
+			parents: baseParents,
+			children: baseChildren,
+			partnerships: basePartnerships,
+			api: createMockApi()
+		});
+
+		render(PersonDetailTestHost, { state, onOpenTree, onPrint });
+
+		const backLink = screen.getByRole('link', { name: /Back to Search/i });
+		expect(backLink).toHaveAttribute('href', '/people/search');
+
+		const viewTreeButton = screen.getByRole('button', { name: /View Family Tree/i });
+		const printButton = screen.getByRole('button', { name: /Print PDF/i });
+		const editButton = screen.getByRole('button', { name: /^Edit$/i });
+
+		// Verify consistent left-to-right DOM order
+		expect(
+			backLink.compareDocumentPosition(viewTreeButton) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			viewTreeButton.compareDocumentPosition(printButton) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			printButton.compareDocumentPosition(editButton) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+
+		await fireEvent.click(viewTreeButton);
+		expect(onOpenTree).toHaveBeenCalledTimes(1);
+	});
 });

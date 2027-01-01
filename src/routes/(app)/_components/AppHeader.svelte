@@ -39,10 +39,11 @@
 		import: 'breadcrumb.import',
 		admin: 'breadcrumb.admin',
 		families: 'breadcrumb.families',
-		'additional-information': 'breadcrumb.additionalInformation'
+		'additional-information': 'breadcrumb.additionalInformation',
+		tree: 'tree.heading'
 	};
 
-	const NON_LINKABLE_SEGMENTS = new Set(['settings', 'admin', 'people']);
+	const NON_LINKABLE_SEGMENTS = new Set(['settings', 'admin', 'people', 'tree']);
 
 	function formatSegmentLabel(segment: string): string {
 		const lower = segment.toLowerCase();

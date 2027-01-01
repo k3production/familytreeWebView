@@ -457,6 +457,53 @@ export async function fetchPersonPhotoBinary(
 	return { contentType, body };
 }
 
+const PRINTOUT_TIMEOUT_MS = 30_000;
+
+export interface PersonPrintoutOptions {
+	upDepth?: number;
+	downDepth?: number;
+	download?: boolean;
+}
+
+export async function fetchPersonPrintoutPdf(
+	token: string,
+	personId: number,
+	options: PersonPrintoutOptions = {}
+): Promise<{ contentType: string; body: ArrayBuffer }> {
+	const params = new URLSearchParams();
+	if (options.upDepth !== undefined) {
+		params.set('upDepth', String(options.upDepth));
+	}
+	if (options.downDepth !== undefined) {
+		params.set('downDepth', String(options.downDepth));
+	}
+	if (options.download !== undefined) {
+		params.set('download', String(options.download));
+	}
+	const query = params.toString();
+	const url = `${getApiBaseUrl()}/persons/${personId}/printout${query ? `?${query}` : ''}`;
+
+	const response = await fetch(url, {
+		method: 'GET',
+		headers: {
+			Authorization: `Bearer ${token}`,
+			Accept: 'application/pdf'
+		},
+		signal: AbortSignal.timeout(PRINTOUT_TIMEOUT_MS)
+	});
+
+	if (!response.ok) {
+		throw new ApiError(
+			response.status,
+			`Printout generation failed with status ${response.status}`
+		);
+	}
+
+	const contentType = response.headers.get('content-type') ?? 'application/pdf';
+	const body = await response.arrayBuffer();
+	return { contentType, body };
+}
+
 export async function deletePerson(token: string, id: number): Promise<MutationOutcome<void>> {
 	const { status, data } = await apiRequestWithStatus<void | ChangeRequestResponse>(
 		`/persons/${id}`,

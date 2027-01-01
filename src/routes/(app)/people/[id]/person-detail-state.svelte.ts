@@ -12,7 +12,8 @@ import type {
 	ProjectedPersonPartnership,
 	ProjectedPersonSibling,
 	ProjectedPersonSummary,
-	RelationshipSuggestion
+	RelationshipSuggestion,
+	SiblingType
 } from '#lib/types/people.js';
 import type {
 	PhotoMetadata,
@@ -42,8 +43,25 @@ export interface EditableRelationshipRow {
 	rowId: string;
 	existingRelationshipId: number | null;
 	selectedPerson: ProjectedPersonSummary | null;
+	otherParent?: ProjectedPersonSummary | null;
 	errorKey: TranslationKey | null;
 	errorMessage: string | null;
+}
+
+export interface SiblingDisplayGroup {
+	key: string;
+	kind: 'FULL' | 'HALF';
+	sharedParents: ProjectedPersonSummary[];
+	otherParent: ProjectedPersonSummary | null;
+	siblings: ProjectedPersonSibling[];
+}
+
+export interface ChildDisplayGroup {
+	key: string;
+	kind: 'PARTNER' | 'UNKNOWN' | 'UNSAVED';
+	partner: ProjectedPersonSummary | null;
+	partnershipStatus: PartnershipStatus | null;
+	rows: EditableRelationshipRow[];
 }
 
 export interface EditablePartnershipRow extends EditableRelationshipRow {
@@ -212,16 +230,33 @@ export class PersonDetailState {
 
 		this.initialPerson = { ...options.person };
 		this.initialParents = options.parents.map((p) => ({ ...p, person: { ...p.person } }));
-		this.initialChildren = options.children.map((c) => ({ ...c, person: { ...c.person } }));
+		this.initialChildren = options.children.map((c) => ({
+			...c,
+			person: { ...c.person },
+			otherParent: c.otherParent ? { ...c.otherParent } : null
+		}));
 		this.initialPartnerships = options.partnerships.map((p) => ({
 			...p,
 			person: { ...p.person }
 		}));
-		this.siblings = (options.siblings ?? []).map((s) => ({
-			person: { ...s.person },
-			sharedParentIds: [...s.sharedParentIds],
-			isHalfSibling: s.isHalfSibling
-		}));
+		this.siblings = (options.siblings ?? []).map((s) => {
+			const sharedParent = s.sharedParent ? { ...s.sharedParent } : null;
+			const otherParent = s.otherParent ? { ...s.otherParent } : null;
+			let siblingType: SiblingType = s.siblingType ?? 'FULL';
+			if (!s.siblingType && s.isHalfSibling) {
+				if (sharedParent?.sex === 'M') siblingType = 'PATERNAL_HALF';
+				else if (sharedParent?.sex === 'F') siblingType = 'MATERNAL_HALF';
+				else siblingType = 'HALF';
+			}
+			return {
+				person: { ...s.person },
+				sharedParentIds: [...s.sharedParentIds],
+				isHalfSibling: s.isHalfSibling,
+				siblingType,
+				sharedParent,
+				otherParent
+			};
+		});
 		this.suggestions = (options.suggestions ?? []).map((s) => ({
 			...s,
 			sourcePerson: { ...s.sourcePerson },
@@ -298,6 +333,187 @@ export class PersonDetailState {
 		);
 	}
 
+	get isChildrenDirty(): boolean {
+		const initialChildIds = this.initialChildren.map((c) => c.person.id).sort((a, b) => a - b);
+		const currentChildIds = this.childRows
+			.filter((r) => r.selectedPerson !== null)
+			.map((r) => r.selectedPerson!.id)
+			.sort((a, b) => a - b);
+		return (
+			initialChildIds.length !== currentChildIds.length ||
+			initialChildIds.some((id, idx) => id !== currentChildIds[idx])
+		);
+	}
+
+	get hasHalfSiblings(): boolean {
+		return this.siblings.some((s) => s.isHalfSibling);
+	}
+
+	get siblingGroups(): SiblingDisplayGroup[] {
+		if (!this.hasHalfSiblings) {
+			return [];
+		}
+
+		const groups: SiblingDisplayGroup[] = [];
+		const fullSiblings = this.siblings.filter((s) => !s.isHalfSibling);
+		if (fullSiblings.length > 0) {
+			groups.push({
+				key: 'full',
+				kind: 'FULL',
+				sharedParents: this.initialParents.map((p) => p.person),
+				otherParent: null,
+				siblings: fullSiblings
+			});
+		}
+
+		const parentById = createNumberMap<ProjectedPersonSummary>(
+			this.initialParents.map((p) => [p.person.id, p.person] as const)
+		);
+		const halfGroupMap: Record<string, SiblingDisplayGroup> = {};
+
+		for (const sibling of this.siblings) {
+			if (!sibling.isHalfSibling) continue;
+			const sharedParent =
+				sibling.sharedParent ??
+				(sibling.sharedParentIds.length === 1
+					? (parentById.get(sibling.sharedParentIds[0]) ?? null)
+					: null);
+			const otherParent = sibling.otherParent ?? null;
+			const key = `half:${sharedParent?.id ?? 'unknown'}:${otherParent?.id ?? 'unknown'}`;
+
+			let group = halfGroupMap[key];
+			if (!group) {
+				group = {
+					key,
+					kind: 'HALF',
+					sharedParents: sharedParent ? [sharedParent] : [],
+					otherParent,
+					siblings: []
+				};
+				halfGroupMap[key] = group;
+			}
+			group.siblings.push(sibling);
+		}
+
+		const sexOrder = (sex: PersonSex | null | undefined): number => {
+			if (sex === 'M') return 0;
+			if (sex === 'F') return 1;
+			return 2;
+		};
+
+		const sortedHalfGroups = Object.values(halfGroupMap).sort((a, b) => {
+			const aSex = sexOrder(a.sharedParents[0]?.sex);
+			const bSex = sexOrder(b.sharedParents[0]?.sex);
+			if (aSex !== bSex) return aSex - bSex;
+
+			const aHasOther = a.otherParent !== null ? 0 : 1;
+			const bHasOther = b.otherParent !== null ? 0 : 1;
+			if (aHasOther !== bHasOther) return aHasOther - bHasOther;
+
+			const aName = a.otherParent?.fullName ?? '';
+			const bName = b.otherParent?.fullName ?? '';
+			const byName = aName.localeCompare(bName);
+			if (byName !== 0) return byName;
+			return (a.otherParent?.id ?? 0) - (b.otherParent?.id ?? 0);
+		});
+
+		return [...groups, ...sortedHalfGroups];
+	}
+
+	get shouldGroupChildrenBySpouse(): boolean {
+		if (this.childRows.length === 0) return false;
+
+		const partnerCount = this.partnershipRows.filter((r) => r.selectedPerson !== null).length;
+		if (partnerCount > 1) return true;
+
+		const distinctCoParentKeys: Record<string, true> = {};
+		for (const row of this.childRows) {
+			if (row.existingRelationshipId === null && !row.otherParent) continue;
+			distinctCoParentKeys[row.otherParent ? `partner:${row.otherParent.id}` : 'unknown'] = true;
+		}
+		return Object.keys(distinctCoParentKeys).length > 1;
+	}
+
+	get childGroups(): ChildDisplayGroup[] {
+		if (!this.shouldGroupChildrenBySpouse) {
+			return [];
+		}
+
+		const partnerOrder = createNumberMap<number>();
+		const partnerStatusById = createNumberMap<PartnershipStatus>();
+		let orderIndex = 0;
+		for (const row of this.partnershipRows) {
+			if (!row.selectedPerson) continue;
+			if (!partnerOrder.has(row.selectedPerson.id)) {
+				partnerOrder.set(row.selectedPerson.id, orderIndex);
+				orderIndex += 1;
+			}
+			partnerStatusById.set(row.selectedPerson.id, row.status);
+		}
+
+		const partnerGroupMap = createNumberMap<ChildDisplayGroup>();
+		const unknownRows: EditableRelationshipRow[] = [];
+		const unsavedRows: EditableRelationshipRow[] = [];
+
+		for (const row of this.childRows) {
+			if (row.existingRelationshipId === null && !row.otherParent) {
+				unsavedRows.push(row);
+			} else if (row.otherParent) {
+				const partnerId = row.otherParent.id;
+				let group = partnerGroupMap.get(partnerId);
+				if (!group) {
+					group = {
+						key: `partner:${partnerId}`,
+						kind: 'PARTNER',
+						partner: row.otherParent,
+						partnershipStatus: partnerStatusById.get(partnerId) ?? null,
+						rows: []
+					};
+					partnerGroupMap.set(partnerId, group);
+				}
+				group.rows.push(row);
+			} else {
+				unknownRows.push(row);
+			}
+		}
+
+		const sortedPartnerGroups = [...partnerGroupMap.values()].sort((a, b) => {
+			const aIdx = a.partner
+				? (partnerOrder.get(a.partner.id) ?? Number.MAX_SAFE_INTEGER)
+				: Number.MAX_SAFE_INTEGER;
+			const bIdx = b.partner
+				? (partnerOrder.get(b.partner.id) ?? Number.MAX_SAFE_INTEGER)
+				: Number.MAX_SAFE_INTEGER;
+			if (aIdx !== bIdx) return aIdx - bIdx;
+			const aName = a.partner?.fullName ?? '';
+			const bName = b.partner?.fullName ?? '';
+			const byName = aName.localeCompare(bName);
+			if (byName !== 0) return byName;
+			return (a.partner?.id ?? 0) - (b.partner?.id ?? 0);
+		});
+
+		const result: ChildDisplayGroup[] = [...sortedPartnerGroups];
+		if (unknownRows.length > 0) {
+			result.push({
+				key: 'unknown',
+				kind: 'UNKNOWN',
+				partner: null,
+				partnershipStatus: null,
+				rows: unknownRows
+			});
+		}
+		if (unsavedRows.length > 0) {
+			result.push({
+				key: 'unsaved',
+				kind: 'UNSAVED',
+				partner: null,
+				partnershipStatus: null,
+				rows: unsavedRows
+			});
+		}
+		return result;
+	}
+
 	get isRelationshipsDirty(): boolean {
 		// Compare parents
 		if (this.isParentsDirty) {
@@ -305,15 +521,7 @@ export class PersonDetailState {
 		}
 
 		// Compare children
-		const initialChildIds = this.initialChildren.map((c) => c.person.id).sort((a, b) => a - b);
-		const currentChildIds = this.childRows
-			.filter((r) => r.selectedPerson !== null)
-			.map((r) => r.selectedPerson!.id)
-			.sort((a, b) => a - b);
-		if (
-			initialChildIds.length !== currentChildIds.length ||
-			initialChildIds.some((id, idx) => id !== currentChildIds[idx])
-		) {
+		if (this.isChildrenDirty) {
 			return true;
 		}
 
@@ -387,6 +595,7 @@ export class PersonDetailState {
 			rowId: this.nextRowId('child'),
 			existingRelationshipId: c.relationshipId,
 			selectedPerson: { ...c.person },
+			otherParent: c.otherParent ? { ...c.otherParent } : null,
 			errorKey: null,
 			errorMessage: null
 		}));
@@ -842,20 +1051,18 @@ export class PersonDetailState {
 		person: ProjectedPersonSummary | null
 	): void => {
 		const updateRow = <T extends EditableRelationshipRow>(rows: T[]): T[] =>
-			rows.map((r) =>
-				r.rowId === rowId
-					? {
-							...r,
-							selectedPerson: person,
-							existingRelationshipId:
-								person && r.selectedPerson && person.id === r.selectedPerson.id
-									? r.existingRelationshipId
-									: null,
-							errorKey: null,
-							errorMessage: null
-						}
-					: r
-			);
+			rows.map((r) => {
+				if (r.rowId !== rowId) return r;
+				const samePerson = Boolean(person && r.selectedPerson && person.id === r.selectedPerson.id);
+				return {
+					...r,
+					selectedPerson: person,
+					existingRelationshipId: samePerson ? r.existingRelationshipId : null,
+					...(role === 'child' ? { otherParent: samePerson ? (r.otherParent ?? null) : null } : {}),
+					errorKey: null,
+					errorMessage: null
+				};
+			});
 
 		if (role === 'parent') {
 			this.parentRows = updateRow(this.parentRows);
@@ -1146,6 +1353,7 @@ export class PersonDetailState {
 
 		this.saving = true;
 		const parentsChanged = this.isParentsDirty;
+		const childrenChanged = this.isChildrenDirty;
 		let anyPendingApproval = false;
 		let personFieldsApplied = false;
 
@@ -1363,7 +1571,7 @@ export class PersonDetailState {
 			} else {
 				this.bannerSuccess = true;
 			}
-			if (parentsChanged && !anyPendingApproval) {
+			if ((parentsChanged || childrenChanged) && !anyPendingApproval) {
 				await this.onParentsChanged('save');
 			}
 			return true;

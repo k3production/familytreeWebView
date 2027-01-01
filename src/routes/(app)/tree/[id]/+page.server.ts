@@ -20,6 +20,7 @@ export const load: PageServerLoad = async ({
 }): Promise<{
 	tree: ProjectedFamilyTree;
 	focusPersonId: string | null;
+	fromProfile: boolean;
 	activeFamilyId: number;
 }> => {
 	if (!locals.user || !locals.token) {
@@ -42,6 +43,7 @@ export const load: PageServerLoad = async ({
 	const rawFocus = url.searchParams.get('focus');
 	const focusPersonId =
 		rawFocus && decodePersonId(rawFocus, activeFamilyId) !== null ? rawFocus : null;
+	const fromProfile = url.searchParams.get('from') === 'profile';
 
 	setHeaders({
 		'Cache-Control': 'no-store, private',
@@ -54,6 +56,7 @@ export const load: PageServerLoad = async ({
 		return {
 			tree,
 			focusPersonId: focusPersonId && focusPersonId !== tree.rootPersonId ? focusPersonId : null,
+			fromProfile,
 			activeFamilyId
 		};
 	} catch (err) {

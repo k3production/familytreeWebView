@@ -29,7 +29,8 @@ export async function loadRelationshipSuggestions(
 	children: readonly ParentChildResponse[],
 	partnerships: readonly PartnershipResponse[],
 	existingSummaries: ReadonlyMap<number, ProjectedPersonSummary>,
-	familyId?: number | null
+	familyId?: number | null,
+	prefetchedChildParents?: ReadonlyMap<number, readonly ParentChildResponse[]>
 ): Promise<RelationshipSuggestion[]> {
 	const selfId = person.id;
 
@@ -38,9 +39,12 @@ export async function loadRelationshipSuggestions(
 	const childIdsToFetch: number[] = [];
 	const seenChildren = new Set<number>();
 	for (const rel of children) {
-		if (budget <= 0) break;
 		if (rel.childId !== selfId && !seenChildren.has(rel.childId)) {
 			seenChildren.add(rel.childId);
+			if (prefetchedChildParents?.has(rel.childId)) {
+				continue;
+			}
+			if (budget <= 0) break;
 			childIdsToFetch.push(rel.childId);
 			budget -= 1;
 		}
@@ -69,17 +73,23 @@ export async function loadRelationshipSuggestions(
 		}
 	}
 
+	const childParentsByChildId = new Map<number, ParentChildResponse[]>();
+	if (prefetchedChildParents) {
+		for (const [childId, rels] of prefetchedChildParents) {
+			childParentsByChildId.set(childId, [...rels]);
+		}
+	}
+	const parentPartnershipsByParentId = new Map<number, PartnershipResponse[]>();
+	const partnerChildrenByPartnerId = new Map<number, ParentChildResponse[]>();
+
 	if (
 		childIdsToFetch.length === 0 &&
 		parentIdsToFetch.length === 0 &&
-		partnerIdsToFetch.length === 0
+		partnerIdsToFetch.length === 0 &&
+		childParentsByChildId.size === 0
 	) {
 		return [];
 	}
-
-	const childParentsByChildId = new Map<number, ParentChildResponse[]>();
-	const parentPartnershipsByParentId = new Map<number, PartnershipResponse[]>();
-	const partnerChildrenByPartnerId = new Map<number, ParentChildResponse[]>();
 
 	await Promise.all([
 		...childIdsToFetch.map(async (childId) => {

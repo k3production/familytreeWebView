@@ -17,14 +17,15 @@ import {
 import { projectPersonSummary } from '#lib/server/bff.js';
 import { decodePersonId, encodePersonId } from '#lib/server/person-id.js';
 import { loadRelationshipSuggestions } from '#lib/server/relationship-suggestions.js';
-import type { PersonResponse } from '#lib/types/api.js';
+import type { ParentChildResponse, PersonResponse } from '#lib/types/api.js';
 import type {
 	ProjectedPersonDetail,
 	ProjectedPersonParentChild,
 	ProjectedPersonPartnership,
 	ProjectedPersonSibling,
 	ProjectedPersonSummary,
-	RelationshipSuggestion
+	RelationshipSuggestion,
+	SiblingType
 } from '#lib/types/people.js';
 import type { PageServerLoad } from './$types';
 
@@ -116,17 +117,21 @@ export const load: PageServerLoad = async ({
 		]);
 
 		const relatedIds = new Set<number>();
+		const partnerIdSet = new Set<number>();
 		for (const p of parentsRes) relatedIds.add(p.parentId);
 		for (const c of childrenRes) relatedIds.add(c.childId);
 		for (const pr of partnershipsRes) {
 			const otherId = pr.personAId === personId ? pr.personBId : pr.personAId;
 			relatedIds.add(otherId);
+			partnerIdSet.add(otherId);
 		}
 
 		const uniqueParentIds = [...new Set(parentsRes.map((p) => p.parentId))];
+		const uniqueChildIds = [...new Set(childrenRes.map((c) => c.childId))];
 
 		const summaryMap = new Map<number, ProjectedPersonSummary>();
 		const parentChildrenByParentId = new Map<number, number[]>();
+		const childParentsByChildId = new Map<number, ParentChildResponse[]>();
 
 		await Promise.all([
 			...[...relatedIds].map(async (relPersonId) => {
@@ -147,6 +152,14 @@ export const load: PageServerLoad = async ({
 				} catch {
 					parentChildrenByParentId.set(parentId, []);
 				}
+			}),
+			...uniqueChildIds.map(async (childId) => {
+				try {
+					const childParents = await getPersonParents(token, childId);
+					childParentsByChildId.set(childId, childParents);
+				} catch {
+					// Leave absent so suggestion rules fail closed on transient errors
+				}
 			})
 		]);
 
@@ -164,15 +177,54 @@ export const load: PageServerLoad = async ({
 			}
 		}
 
-		const missingSiblingIds = [...siblingSharedParents.keys()].filter((id) => !summaryMap.has(id));
-		if (missingSiblingIds.length > 0) {
+		const halfSiblingIds: number[] = [];
+		for (const [siblingId, sharedParents] of siblingSharedParents) {
+			if (uniqueParentIds.length > 1 && sharedParents.size < uniqueParentIds.length) {
+				halfSiblingIds.push(siblingId);
+			}
+		}
+
+		const halfSiblingParentsBySiblingId = new Map<number, ParentChildResponse[]>();
+		if (halfSiblingIds.length > 0) {
 			await Promise.all(
-				missingSiblingIds.map(async (siblingId) => {
+				halfSiblingIds.map(async (siblingId) => {
 					try {
-						const sibling = await getPersonById(token, siblingId);
-						summaryMap.set(siblingId, projectPersonSummary(sibling, activeFamilyId));
+						const siblingParents = await getPersonParents(token, siblingId);
+						halfSiblingParentsBySiblingId.set(siblingId, siblingParents);
 					} catch {
-						summaryMap.set(siblingId, fallbackSummary(siblingId, activeFamilyId));
+						halfSiblingParentsBySiblingId.set(siblingId, []);
+					}
+				})
+			);
+		}
+
+		const missingSummaryIds = new Set<number>();
+		for (const siblingId of siblingSharedParents.keys()) {
+			if (!summaryMap.has(siblingId)) missingSummaryIds.add(siblingId);
+		}
+		for (const childParents of childParentsByChildId.values()) {
+			for (const rel of childParents) {
+				if (rel.parentId !== personId && !summaryMap.has(rel.parentId)) {
+					missingSummaryIds.add(rel.parentId);
+				}
+			}
+		}
+		for (const siblingParents of halfSiblingParentsBySiblingId.values()) {
+			for (const rel of siblingParents) {
+				if (!summaryMap.has(rel.parentId)) {
+					missingSummaryIds.add(rel.parentId);
+				}
+			}
+		}
+
+		if (missingSummaryIds.size > 0) {
+			await Promise.all(
+				[...missingSummaryIds].map(async (missingId) => {
+					try {
+						const found = await getPersonById(token, missingId);
+						summaryMap.set(missingId, projectPersonSummary(found, activeFamilyId));
+					} catch {
+						summaryMap.set(missingId, fallbackSummary(missingId, activeFamilyId));
 					}
 				})
 			);
@@ -181,11 +233,45 @@ export const load: PageServerLoad = async ({
 		const siblings: ProjectedPersonSibling[] = [...siblingSharedParents.entries()]
 			.map(([siblingId, sharedParents]) => {
 				const sharedParentIds = [...sharedParents];
+				const isHalfSibling =
+					uniqueParentIds.length > 1 && sharedParentIds.length < uniqueParentIds.length;
+				const sharedParent =
+					isHalfSibling && sharedParentIds.length === 1
+						? (summaryMap.get(sharedParentIds[0]) ??
+							fallbackSummary(sharedParentIds[0], activeFamilyId))
+						: null;
+
+				let siblingType: SiblingType = 'FULL';
+				if (isHalfSibling) {
+					if (sharedParent?.sex === 'M') {
+						siblingType = 'PATERNAL_HALF';
+					} else if (sharedParent?.sex === 'F') {
+						siblingType = 'MATERNAL_HALF';
+					} else {
+						siblingType = 'HALF';
+					}
+				}
+
+				let otherParent: ProjectedPersonSummary | null = null;
+				if (isHalfSibling) {
+					const siblingParents = halfSiblingParentsBySiblingId.get(siblingId) ?? [];
+					const otherParentRel = siblingParents.find(
+						(rel) => !sharedParents.has(rel.parentId) && rel.parentId !== siblingId
+					);
+					if (otherParentRel) {
+						otherParent =
+							summaryMap.get(otherParentRel.parentId) ??
+							fallbackSummary(otherParentRel.parentId, activeFamilyId);
+					}
+				}
+
 				return {
 					person: summaryMap.get(siblingId) ?? fallbackSummary(siblingId, activeFamilyId),
 					sharedParentIds,
-					isHalfSibling:
-						uniqueParentIds.length > 1 && sharedParentIds.length < uniqueParentIds.length
+					isHalfSibling,
+					siblingType,
+					sharedParent,
+					otherParent
 				};
 			})
 			.sort((a, b) => {
@@ -198,10 +284,22 @@ export const load: PageServerLoad = async ({
 			person: summaryMap.get(rel.parentId) ?? fallbackSummary(rel.parentId, activeFamilyId)
 		}));
 
-		const children: ProjectedPersonParentChild[] = childrenRes.map((rel) => ({
-			relationshipId: rel.id,
-			person: summaryMap.get(rel.childId) ?? fallbackSummary(rel.childId, activeFamilyId)
-		}));
+		const children: ProjectedPersonParentChild[] = childrenRes.map((rel) => {
+			const childParents = childParentsByChildId.get(rel.childId) ?? [];
+			const coParentIds = childParents
+				.map((p) => p.parentId)
+				.filter((id) => id !== personId && id !== rel.childId);
+			const coParentId = coParentIds.find((id) => partnerIdSet.has(id)) ?? coParentIds[0] ?? null;
+
+			return {
+				relationshipId: rel.id,
+				person: summaryMap.get(rel.childId) ?? fallbackSummary(rel.childId, activeFamilyId),
+				otherParent:
+					coParentId !== null
+						? (summaryMap.get(coParentId) ?? fallbackSummary(coParentId, activeFamilyId))
+						: null
+			};
+		});
 
 		const partnerships: ProjectedPersonPartnership[] = partnershipsRes.map((rel) => {
 			const otherId = rel.personAId === personId ? rel.personBId : rel.personAId;
@@ -223,7 +321,8 @@ export const load: PageServerLoad = async ({
 						childrenRes,
 						partnershipsRes,
 						summaryMap,
-						activeFamilyId
+						activeFamilyId,
+						childParentsByChildId
 					).catch(() => [])
 				: [];
 
